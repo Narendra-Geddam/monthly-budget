@@ -41,7 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const MANIFEST_HREF = "manifest.json?v=39";
+  const APP_VERSION = "40";
+  const MANIFEST_HREF = "manifest.json?v=40";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -94,6 +95,7 @@
           updateViaCache: "none",
         }).then((reg) => {
           checkUpdate(reg);
+          checkRemoteVersion();
           reg.addEventListener("updatefound", () => {
             const next = reg.installing;
             if (!next) return;
@@ -108,11 +110,29 @@
             if (ticks >= 6) clearInterval(poke);
           }, 8000);
         }).catch(() => {});
+        const checkRemoteVersion = () => {
+          const url = withBase("version.json") + "?t=" + Date.now();
+          fetch(url, { cache: "no-store" }).then((res) => (res && res.ok ? res.json() : null)).then((data) => {
+            if (!data) return;
+            const remote = String(data.version || "").replace(/^v/i, "");
+            if (!remote || remote === APP_VERSION) return;
+            let already = false;
+            try { already = !!sessionStorage.getItem("mb-ver-reload-" + remote); } catch (e) { /* ignore */ }
+            if (already) return;
+            try { sessionStorage.setItem("mb-ver-reload-" + remote, "1"); } catch (e) { /* ignore */ }
+            navigator.serviceWorker.getRegistration().then(checkUpdate).catch(() => {});
+            // Give a new worker a moment to install and claim. controllerchange
+            // reloads if it takes over; this is a single fallback reload.
+            setTimeout(reloadOnce, 800);
+          }).catch(() => {});
+        };
         const onVisible = () => {
           if (document.visibilityState && document.visibilityState !== "visible") return;
           navigator.serviceWorker.getRegistration().then(checkUpdate).catch(() => {});
+          checkRemoteVersion();
         };
         document.addEventListener("visibilitychange", onVisible);
+        window.addEventListener("focus", onVisible);
         window.addEventListener("pageshow", (ev) => { if (ev.persisted) onVisible(); });
         navigator.serviceWorker.addEventListener("message", (ev) => {
           const data = ev.data || {};

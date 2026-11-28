@@ -1,5 +1,5 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v39";
+const SHELL_CACHE = "mb-shell-v40";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
@@ -55,15 +55,25 @@ function withBase(path) {
 function isServiceWorkerFile(pathname) {
   return pathname.endsWith("/sw.js") || pathname.endsWith("sw.js");
 }
+function isVersionFile(pathname) {
+  return pathname.endsWith("/version.json") || pathname.endsWith("version.json");
+}
 function isNetworkFirst(pathname) {
-  // Shell (HTML/JS/CSS) is served cache-first, then revalidated, to avoid a blank flash on tab switches.
-  return false;
+  // HTML, JS and CSS are network-first so a new deploy shows up right away.
+  // Cached copies are only used when the device is offline.
+  return /\.(?:html|js|css)$/i.test(pathname) || /\/$/.test(pathname);
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
+    await Promise.all(SHELL.map(async (url) => {
+      try {
+        const req = new Request(url, { cache: "reload" });
+        const res = await fetch(req);
+        if (res && res.ok) await cache.put(req, res);
+      } catch (e) { /* optional shell file */ }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -101,7 +111,7 @@ self.addEventListener("fetch", (event) => {
   if (/\/storage\/v1\//.test(url.pathname) || /\/avatars\//.test(url.pathname)) return;
   if (url.pathname.startsWith("/.netlify/")) return;
   // Never intercept the SW script itself — a cached sw.js would prevent updates.
-  if (isServiceWorkerFile(url.pathname)) return;
+  if (isServiceWorkerFile(url.pathname) || isVersionFile(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
     if (isNetworkFirst(url.pathname)) {
