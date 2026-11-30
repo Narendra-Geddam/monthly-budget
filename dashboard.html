@@ -33,7 +33,7 @@
   </script>
   <title>Dashboard · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=41" />
+  <link rel="manifest" href="manifest.json?v=42" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,79 +47,50 @@
   <main class="page" id="main">
 
     <div class="skeleton-slot" id="dash-skeleton"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-    <div id="dash-content">
-      <section class="card hero-status is-settled" id="hero-status" aria-live="polite">
-        <p class="brand-kicker">Your balance</p>
-        <h2 class="hero-line" id="hero-line">You're all settled 🎉</h2>
-        <ul class="hero-pairs" id="hero-pairs" hidden></ul>
-        <p class="card-sub" id="hero-sub" hidden></p>
-        <p class="hero-note" id="hero-note" hidden></p>
-        <div class="btn-row" id="hero-actions">
-          <a class="text-btn hero-settle-link" id="hero-settle" href="settle.html">Settle up</a>
-          <a class="forest-btn" id="hero-remind" hidden target="_blank" rel="noopener">Remind</a>
+    <div id="dash-content" class="home-v42">
+      <section class="home-balance is-settled" id="hero-status" aria-live="polite">
+        <div class="home-balance-top">
+          <p class="home-kicker">Overall net balance</p>
+          <p class="home-net" id="home-net">₹0</p>
+          <p class="home-line" id="hero-line">You're all settled up</p>
+          <div class="home-actions" id="hero-actions" hidden>
+            <a class="home-action" id="hero-settle" href="settle.html" hidden>Settle up</a>
+            <a class="home-action" id="hero-remind" hidden target="_blank" rel="noopener">Remind</a>
+          </div>
+        </div>
+        <div class="home-totals">
+          <div class="home-total"><p class="home-total-label"><span class="home-dot is-owed" aria-hidden="true"></span>You are owed</p><p class="home-total-value" id="tot-owed">₹0</p></div>
+          <div class="home-total"><p class="home-total-label"><span class="home-dot is-owe" aria-hidden="true"></span>You owe</p><p class="home-total-value" id="tot-owe">₹0</p></div>
+          <div class="home-total"><p class="home-total-label"><span class="home-dot is-personal" aria-hidden="true"></span>Personal spend</p><p class="home-total-value" id="tot-personal">₹0</p></div>
         </div>
       </section>
-      <section class="card is-outline" id="pending-section" hidden>
-        <header class="card-head">
-          <div>
-            <h2>Waiting for you</h2>
-          </div>
-          <a class="see-all" href="requests.html">See all</a>
-        </header>
-        <div id="pending-list"></div>
-      </section>
-      <section class="card is-outline month-card" id="month-card">
-        <header class="card-head">
-          <div>
-            <h2>This month</h2>
-            <p class="card-sub month-sentence" id="month-sentence">Loading this month’s spending…</p>
-          </div>
-          <a class="see-all" href="analytics.html">See all</a>
-        </header>
-        <div class="budget-bar" id="month-progress" hidden aria-hidden="true"><span id="budget-fill"></span></div>
-        <p class="month-share" id="month-share"></p>
-        <p class="card-sub" id="stat-room" hidden></p>
-      </section>
-      <section class="card is-outline promo-card" id="dash-promo" hidden></section>
-      <section class="card is-outline" id="onboard-tip" hidden></section>
-    <section class="card is-outline push-banner" id="push-banner" hidden>
-      <header class="card-head">
-        <div>
-          <h2>Enable phone notifications</h2>
-          <p class="card-sub">Get alerts in your notification bar with the phone's default sound, even when the tab is closed. A custom sound is not possible with web push.</p>
-          <p class="notice" id="dash-ios-hint" hidden style="margin-top:10px">On iPhone, add this app to your Home Screen first (Share → Add to Home Screen), then open it from there. Push needs iOS 16.4 or later.</p>
-        </div>
-      </header>
-      <div class="btn-row">
-        <button type="button" class="primary-btn" id="push-banner-enable">Enable</button>
-        <button type="button" class="text-btn" id="push-banner-dismiss">Not now</button>
-      </div>
-      <p class="form-error" id="push-banner-error" hidden></p>
-    </section>
+      <a class="home-row home-waiting" id="pending-section" href="requests.html" hidden>
+        <span class="home-row-icon is-waiting" aria-hidden="true">⏳</span>
+        <span class="home-row-main"><span class="home-row-name" id="pending-text">Bills waiting for you</span><span class="home-row-sub">Tap to accept or decline</span></span>
+        <span class="home-chevron" aria-hidden="true"></span>
+      </a>
       <section class="card is-outline" id="onboard-invites" hidden>
-        <header class="card-head"><div><h2>Invites for you</h2><p class="card-sub">A roommate asked you to join their room.</p></div></header>
+        <header class="card-head"><div><h2>Invites for you</h2></div></header>
         <div id="invite-list"></div>
       </section>
       <section class="card is-outline" id="join-pending-banner" hidden></section>
       <section class="card is-outline" id="admin-joins" hidden>
-        <header class="card-head"><div><h2>Pending join requests</h2><p class="card-sub">Approve or reject people who used the room code.</p></div></header>
+        <header class="card-head"><div><h2>Join requests</h2></div></header>
         <div id="join-request-list"></div>
       </section>
-      <section class="budget-banner" id="budget-banner" hidden></section>
-      <section class="card is-outline" aria-label="My share this month">
-        <header class="card-head">
-          <div>
-            <h2>My share</h2>
-            <p class="card-sub">What you paid, and the part of each bill that belongs to you.</p>
-          </div>
-          <a class="see-all" href="my-share.html">See all</a>
-        </header>
-        <section class="summary-grid mine" aria-label="My totals">
-          <article class="stat is-paid"><p class="label">You paid</p><p class="value" id="stat-paid">₹0</p></article>
-          <article class="stat is-share"><p class="label">Share</p><p class="value" id="stat-share">₹0</p></article>
-          <article class="stat" id="stat-net-card"><p class="label" id="stat-net-label">Balance</p><p class="value" id="stat-net">Settled up</p></article>
-        </section>
-        <p class="stat-note" id="stat-net-note" hidden></p>
+      <section class="home-rooms" id="rooms-section" aria-labelledby="rooms-title">
+        <h2 class="home-section-title" id="rooms-title">Your rooms</h2>
+        <div class="home-list" id="room-list"></div>
+      </section>
+      <section class="card is-outline push-banner home-push" id="push-banner" hidden>
+        <p class="home-push-title">Turn on notifications</p>
+        <p class="card-sub">Hear about new bills and payments right away.</p>
+        <p class="notice" id="dash-ios-hint" hidden style="margin-top:8px">On iPhone, add this app to your Home Screen first (Share → Add to Home Screen), then open it from there.</p>
+        <div class="btn-row">
+          <button type="button" class="primary-btn" id="push-banner-enable">Enable</button>
+          <button type="button" class="text-btn" id="push-banner-dismiss">Not now</button>
+        </div>
+        <p class="form-error" id="push-banner-error" hidden></p>
       </section>
     </div>
   </main>
