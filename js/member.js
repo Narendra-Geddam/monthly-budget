@@ -30,7 +30,8 @@
       $("stat-net").textContent = formatMoney(Math.abs(row.netAmt));
     }
     $("stat-net-card").className = "card stat " + net.cls;
-    if (MB.paintBalanceNote) MB.paintBalanceNote("stat-net-note", row);
+    const noteEl = $("stat-net-note");
+    if (noteEl) { noteEl.hidden = true; noteEl.textContent = ""; }
     const link = $("see-activity");
     if (link) link.href = (MB.activityFilterHref ? MB.activityFilterHref({ person: id }) : ("activity.html?person=" + encodeURIComponent(id)));
   }

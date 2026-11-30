@@ -3,19 +3,19 @@
   const { $, escapeHtml, formatMoney } = MB;
 
   const KINDS = [
-    { id: "all", label: "All" },
+    { id: "mine", label: "For me" },
+    { id: "all", label: "Everyone" },
     { id: "expenses", label: "Expenses" },
     { id: "payments", label: "Payments" },
     { id: "shares", label: "My shares" },
     { id: "members", label: "Members" },
     { id: "alerts", label: "Alerts" },
-    { id: "mine", label: "Mine" },
   ];
 
   let rooms = [];
   let people = new Map();
   let scope = "all";
-  let kind = "all";
+  let kind = "mine";
   let person = "";
   let cursor = null;
   let cursorId = null;
@@ -205,46 +205,38 @@
     const exp = expenseName(d);
     const amt = d.amount != null ? formatMoney(d.amount) : "";
     const expBit = exp || d.category || "an expense";
-    const ofExp = exp ? " of " + exp : "";
     const uid = MB.uid();
+    const share = shareOf(row);
+    const paidBy = d.paid_by;
+    const payerName = paidBy ? nameOf(paidBy) : actor;
+    function oweBit() {
+      if (share == null || !(Number(share) > 0.004)) return "";
+      if (paidBy && paidBy === uid) {
+        const back = Math.max(0, (d.amount != null ? Number(d.amount) : Number(share)) - Number(share));
+        if (back > 0.004) return " · you get " + formatMoney(back);
+        return "";
+      }
+      if (Number(share) > 0.004) return " · you owe " + formatMoney(share);
+      return "";
+    }
     switch (row.action) {
       case "expense_added":
-        return actor + " added " + expBit;
+      case "share_accepted":
+      case "share_declined":
+      case "share_forced":
+        return payerName + " added " + expBit + oweBit();
       case "expense_edited":
-        return actor + " edited " + expBit;
+        return payerName + " updated " + expBit + oweBit();
       case "expense_deleted":
         return (exp || "An expense") + " was deleted" + (amt ? " · " + amt : "");
-      case "share_accepted":
-      case "share_forced": {
-        const subject = d.user_id;
-        if (subject && subject !== row.actor_id) {
-          return actor + " accepted " + (subject === uid ? "your share" : nameOf(subject) + "'s share") + ofExp;
-        }
-        if (row.actor_id === uid) return "You accepted your share" + ofExp;
-        return actor + " accepted their share" + ofExp;
-      }
-      case "share_declined":
-        return actor + " declined " + (row.actor_id === uid ? "your share" : "their share") + ofExp;
-      case "settlement_recorded": {
-        const via = d.note && /upi/i.test(d.note) ? " via UPI" : "";
-        if (d.to === uid) return actor + " paid you" + (amt ? " · " + amt : "") + via;
-        if (d.from === uid) {
-          const other = nameOf(d.to, "them");
-          return (row.actor_id === uid ? "You paid " : actor + " paid ") + other + (amt ? " · " + amt : "") + via;
-        }
-        return actor + " paid " + nameOf(d.to, "a roommate") + (amt ? " · " + amt : "") + via;
-      }
+      case "settlement_recorded":
       case "settlement_confirmed":
-        return actor + " confirmed a" + (amt ? " " + amt : "") + " payment";
+      case "settlement_rejected":
       case "settlement_voided": {
-        const payer = nameOf(d.from, "a roommate");
-        const amtBit = amt ? " the " + amt + " payment" : " a payment";
-        if (row.actor_id === uid) {
-          if (d.from === uid) return "You undid" + amtBit + " to " + nameOf(d.to, "them");
-          return "You undid" + amtBit + " from " + payer;
-        }
-        if (d.to === uid && d.from === row.actor_id) return actor + " undid" + amtBit + " to you";
-        return actor + " undid" + amtBit + " from " + payer;
+        const other = d.to === uid ? nameOf(d.from, "a roommate") : nameOf(d.to, "a roommate");
+        if (d.from === uid) return "You paid " + other + (amt ? " " + amt : "");
+        if (d.to === uid) return nameOf(d.from, actor) + " paid you" + (amt ? " " + amt : "");
+        return nameOf(d.from, actor) + " paid " + nameOf(d.to, "a roommate") + (amt ? " " + amt : "");
       }
       case "member_joined":
         return actor + " joined the room";
@@ -269,11 +261,11 @@
       case "budget_exceeded":
         return d.title || ("Budget exceeded" + (d.category ? " for " + d.category : ""));
       case "personal_added":
-        return "You added a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "") + (amt ? " · " + amt : "");
+        return (row.actor_id === uid ? "You" : actor) + " added a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "") + (amt ? " · " + amt : "");
       case "personal_edited":
-        return "You edited a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "");
+        return (row.actor_id === uid ? "You" : actor) + " edited a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "");
       case "personal_deleted":
-        return "You deleted a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "");
+        return (row.actor_id === uid ? "You" : actor) + " deleted a personal " + (d.type === "income" ? "income" : "expense") + (exp ? " · " + exp : "");
       default: {
         const a = (row.action || "updated something").replace(/_/g, " ");
         if (/remind/i.test(a)) return actor + " reminded " + nameOf(d.user_id || d.to, "a roommate");
@@ -315,9 +307,139 @@
     return `<span class="activity-avatar">${MB.avatarHtml(person, "md")}<span class="activity-badge is-${type}" title="${escapeHtml(type)}">${badgeSvg(type)}</span></span>`;
   }
 
+  function statusLabel(row) {
+    const key = String(row && row.item_status || "").toLowerCase();
+    if (!key) return "";
+    if (key === "waiting" || key === "pending") return "Waiting";
+    if (key === "accepted") return "Accepted";
+    if (key === "declined" || key === "rejected") return "Declined";
+    if (key === "confirmed") return "Confirmed";
+    if (key === "undone" || key === "voided") return "Undone";
+    if (key === "deleted") return "Deleted";
+    return key.charAt(0).toUpperCase() + key.slice(1);
+  }
+
+  function statusKey(row) {
+    const key = String(row && row.item_status || "").toLowerCase();
+    if (key === "pending") return "waiting";
+    if (key === "voided") return "undone";
+    if (key === "rejected") return "declined";
+    return key;
+  }
+
+  function groupKey(row) {
+    if (!row) return "";
+    if (row.target_type && row.target_id && /^(expense|settlement|personal)$/.test(row.target_type)) {
+      return row.target_type + ":" + row.target_id;
+    }
+    return "";
+  }
+
+  function pickPrimary(group) {
+    const rank = (row) => {
+      const a = row && row.action || "";
+      if (a === "expense_deleted" || a === "personal_deleted") return 0;
+      if (/^(expense_added|expense_edited|personal_added|personal_edited|settlement_recorded)$/.test(a)) return 1;
+      return 2;
+    };
+    return group.slice().sort((a, b) => {
+      const rd = rank(a) - rank(b);
+      if (rd) return rd;
+      const ta = new Date(a.created_at || 0).getTime();
+      const tb = new Date(b.created_at || 0).getTime();
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    })[0] || group[0];
+  }
+
+  function inferStatus(group, primary) {
+    if (primary && primary.item_status) return primary.item_status;
+    const actions = group.map((r) => r.action);
+    if (actions.includes("expense_deleted") || actions.includes("personal_deleted")) return "deleted";
+    const sett = (primary && primary._settlement) || group.map((r) => r._settlement).find(Boolean);
+    if (sett) {
+      const st = String(sett.status || "").toLowerCase();
+      if (st === "voided" || st === "void" || sett.voided_at) return "undone";
+      if (st === "rejected" || st === "declined") return "declined";
+      if (st === "confirmed" || st === "received" || st === "completed" || sett.confirmed_at) return "confirmed";
+      return "waiting";
+    }
+    if (actions.includes("settlement_voided")) return "undone";
+    if (actions.includes("settlement_rejected")) return "rejected";
+    if (actions.includes("settlement_confirmed")) return "confirmed";
+    if (actions.some((a) => String(a).indexOf("settlement") === 0)) return "waiting";
+    return primary && primary.item_status || "";
+  }
+
+  function isPersonalAction(row) {
+    return /^(personal_added|personal_edited|personal_deleted)$/.test((row && row.action) || "");
+  }
+
+  function isShareAction(row) {
+    return /^(share_accepted|share_declined|share_forced)$/.test((row && row.action) || "");
+  }
+
+  function shareInvolvesViewer(row, uid) {
+    if (!row || !uid) return false;
+    const d = detail(row);
+    return row.actor_id === uid || d.user_id === uid || d.paid_by === uid;
+  }
+
+  function visibleRows(rows) {
+    const uid = MB.uid();
+    const personYou = !!(person && uid && person === uid);
+    const tightShares = kind === "mine" || personYou;
+    return (rows || []).filter((row) => {
+      if (isPersonalAction(row) && row.actor_id !== uid) return false;
+      if (tightShares && isShareAction(row) && !shareInvolvesViewer(row, uid)) return false;
+      return true;
+    });
+  }
+
+  function groupFeedItems(rows) {
+    const buckets = new Map();
+    const order = [];
+    (rows || []).forEach((row) => {
+      const key = groupKey(row);
+      if (!key) {
+        order.push({ key: "solo:" + (row && row.id || order.length), rows: [row] });
+        return;
+      }
+      if (!buckets.has(key)) {
+        const g = { key, rows: [] };
+        buckets.set(key, g);
+        order.push(g);
+      }
+      buckets.get(key).rows.push(row);
+    });
+    return order.map((g) => {
+      if (g.rows.length === 1 && !groupKey(g.rows[0])) return g.rows[0];
+      const primary = pickPrimary(g.rows);
+      const latest = g.rows.slice().sort((a, b) => {
+        const ta = new Date(a.created_at || 0).getTime();
+        const tb = new Date(b.created_at || 0).getTime();
+        return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+      })[0] || primary;
+      const out = Object.assign({}, primary);
+      out.created_at = latest.created_at || primary.created_at;
+      if (latest._proofUrl && !out._proofUrl) out._proofUrl = latest._proofUrl;
+      if (latest._settlement && !out._settlement) out._settlement = latest._settlement;
+      if (out.my_share == null) {
+        const withShare = g.rows.find((r) => r.my_share != null && r.my_share !== "");
+        if (withShare) out.my_share = withShare.my_share;
+      }
+      out.item_status = inferStatus(g.rows, out);
+      return out;
+    });
+  }
+
   function renderFeed() {
     const host = $("activity-feed");
-    if (!items.length) {
+    const feedItems = groupFeedItems(visibleRows(items));
+    if (!feedItems.length) {
+      if (hasMore && !loading) {
+        loadPage(false);
+        return;
+      }
       host.innerHTML = MB.emptyState({
         art: "images/illu-house.webp",
         title: "No activity yet",
@@ -328,30 +450,21 @@
       $("activity-more-wrap").hidden = true;
       return;
     }
-    const groups = groupByDay(items);
+    const groups = groupByDay(feedItems);
     host.innerHTML = groups.map((g) => `
       <section class="activity-day">
         <h3 class="day-heading">${escapeHtml(g.heading)}</h3>
         <div class="list">
           ${g.rows.map((row) => {
             const typ = typeOf(row);
-            const imp = impact(row);
             const href = hrefFor(row);
-            const hasImp = !!(imp && imp.amt && imp.cls !== "is-neutral");
-            const chip = hasImp
-              ? `<span class="activity-impact ${imp.cls}"><span class="impact-amt">${escapeHtml(imp.amt)}</span>${imp.label ? `<span class="impact-lbl">${escapeHtml(imp.label)}</span>` : ""}</span>`
-              : "";
             const thumb = row._proofUrl ? MB.proofThumbHtml(row._proofUrl, "Payment screenshot") : "";
-            const sett = row._settlement;
-            const canUndo = !!(sett && MB.canUndoSettlement && MB.canUndoSettlement(sett, MB.uid(), roomOf(sett.room_id || row.room_id)));
-            const showUndo = canUndo && (
-              row.action === "settlement_confirmed" ||
-              (row.action === "settlement_recorded" && sett.status === "confirmed" && !items.some((r) => r.action === "settlement_confirmed" && r.target_id === sett.id))
-            );
-            const undo = showUndo
-              ? `<div class="btn-row compact"><button type="button" class="text-btn is-danger" data-undo="${escapeHtml(sett.id)}">Undo</button></div>`
+            const st = statusLabel(row);
+            const sk = statusKey(row);
+            const chip = st
+              ? `<span class="activity-state status-pill is-${escapeHtml(sk || "pending")}">${escapeHtml(st)}</span>`
               : "";
-            const cls = "list-item activity-item" + (typ === "member" ? " is-member" : "") + (hasImp ? "" : " is-neutral") + (showUndo ? " has-undo" : "");
+            const cls = "list-item activity-item" + (typ === "member" ? " is-member" : "") + (chip ? "" : " is-neutral");
             const label = sentence(row);
             return `<div class="${cls}" data-href="${escapeHtml(href)}">
               ${MB.rowLink ? MB.rowLink(href, label) : `<a class="row-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(label)}"></a>`}
@@ -360,7 +473,6 @@
                 <div class="item-title">${escapeHtml(label)}</div>
                 <div class="item-sub">${escapeHtml(subline(row))}</div>
                 ${thumb}
-                ${undo}
               </div>
               ${chip}
             </div>`;
@@ -369,23 +481,6 @@
       </section>`).join("");
     $("activity-more-wrap").hidden = !hasMore;
     if (MB.bindProofLightbox) MB.bindProofLightbox(host);
-    host.querySelectorAll("[data-undo]").forEach((btn) => {
-      btn.addEventListener("click", async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const id = btn.getAttribute("data-undo");
-        const row = items.find((r) => r._settlement && r._settlement.id === id);
-        const sett = row && row._settlement;
-        if (!sett || !MB.promptUndoSettlement) return;
-        const members = [...people.values()];
-        try {
-          const ok = await MB.promptUndoSettlement(sett, members);
-          if (ok) reload();
-        } catch (err) {
-          if (MB.showToast) MB.showToast(MB.errorMessage(err), "error");
-        }
-      });
-    });
   }
 
   function paintFilters() {
@@ -401,6 +496,11 @@
     kindEl.innerHTML = KINDS.map((k) =>
       `<option value="${escapeHtml(k.id)}"${kind === k.id ? " selected" : ""}>${escapeHtml(k.label)}</option>`
     ).join("");
+    const sub = $("activity-sub");
+    if (sub) {
+      sub.textContent = kind === "all" ? "Everything in the room." : (kind === "mine" ? "Things that involve you." : "");
+      sub.hidden = !sub.textContent;
+    }
     if (!scopeEl.dataset.bound) {
       scopeEl.dataset.bound = "1";
       scopeEl.addEventListener("change", () => {
@@ -444,7 +544,7 @@
   }
   function syncFilterUrl() {
     const q = new URLSearchParams(location.search);
-    if (kind && kind !== "all") q.set("kind", kind); else q.delete("kind");
+    if (kind && kind !== "mine") q.set("kind", kind); else q.delete("kind");
     if (person) q.set("person", person); else q.delete("person");
     if (scope && scope !== "all") q.set("room", scope); else q.delete("room");
     const next = location.pathname + (q.toString() ? "?" + q.toString() : "") + location.hash;

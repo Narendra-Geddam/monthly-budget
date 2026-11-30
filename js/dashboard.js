@@ -361,34 +361,38 @@
       }
       const sub = $("hero-sub");
       if (sub) {
-        const trip = MB.isTripRoom && MB.isTripRoom(ctx.room);
-        const periodWord = trip ? "this trip" : "this month";
-        sub.innerHTML = hero.direction === "settled"
-          ? "No one in this group owes anyone for " + periodWord + "."
-          : "Based on accepted shares for " + periodWord + ". " + MB.infoTip("Balances cancel out when money goes around in a circle.");
+        sub.hidden = true;
+        sub.textContent = "";
       }
       const heroNote = $("hero-note");
       if (heroNote) {
-        const note = MB.balanceFootnote(mine);
-        heroNote.hidden = !note;
-        heroNote.textContent = note || "";
+        heroNote.hidden = true;
+        heroNote.textContent = "";
       }
+      const settled = hero.direction === "settled" || hero.cls === "is-settled";
+      const userPays = lines.some((l) => l.direction === "owe");
+      const userCollects = lines.some((l) => l.direction === "owed");
       const settle = $("hero-settle");
       if (settle) {
-        const settled = hero.direction === "settled" || hero.cls === "is-settled";
-        const userPays = lines.some((l) => l.direction === "owe");
-        settle.className = settled ? "text-btn hero-settle-link" : (userPays ? "primary-btn" : "secondary-btn");
+        settle.hidden = settled;
+        settle.className = userPays ? "primary-btn" : "secondary-btn";
       }
       const remind = $("hero-remind");
       if (remind) {
         const href = MB.remindWhatsAppHref(hero, ctx.room);
-        if (href && hero.counterpart) {
+        if (href && hero.counterpart && userCollects) {
           remind.hidden = false;
           remind.href = href;
           remind.innerHTML = (MB.ICONS && MB.ICONS.wa ? MB.ICONS.wa : "") + "<span>Remind</span>";
         } else {
           remind.hidden = true;
         }
+      }
+      const actions = $("hero-actions");
+      if (actions) {
+        const settleEl = $("hero-settle");
+        const remindEl = $("hero-remind");
+        actions.hidden = !!(settleEl && settleEl.hidden) && !!(remindEl && remindEl.hidden);
       }
     }
     dashIsTrip = !!(MB.isTripRoom && MB.isTripRoom(ctx.room));

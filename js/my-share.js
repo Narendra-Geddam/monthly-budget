@@ -20,18 +20,19 @@
     if (netLabelEl) netLabelEl.textContent = cap.label;
     $("stat-net").textContent = cap.value;
     $("stat-net-card").className = "card stat " + cap.cls;
-    if (MB.paintBalanceNote) MB.paintBalanceNote("stat-net-note", mine);
+    const noteEl = $("stat-net-note");
+    if (noteEl) { noteEl.hidden = true; noteEl.textContent = ""; }
     const myPending = (splits || []).filter((s) => s.user_id === ctx.uid && s.status === "pending");
     if (myPending.length && $("pending-note")) {
       $("pending-note").hidden = false;
-      $("pending-note").innerHTML = `You have ${myPending.length} pending share request${myPending.length > 1 ? "s" : ""}. <a href="requests.html">Review them</a>. Pending shares are not included above.`;
+      $("pending-note").innerHTML = `You have ${myPending.length} bill${myPending.length > 1 ? "s" : ""} waiting for you. <a href="dashboard.html">Review them</a>.`;
     }
     const suggestions = (MB.myTransfers || function (bals, id, ex, sp, st) {
       return MB.settleSuggestions(bals, ex, sp, st).filter((t) => t.from.id === id || t.to.id === id);
     })(balances, ctx.uid, expenses, splits, settlements);
     $("owe-list").innerHTML = suggestions.length
       ? suggestions.map((t) => MB.oweRowHtml(t, ctx.uid, members)).join("")
-      : MB.emptyState({ art: "images/illu-handshake.webp", title: "You're all settled", text: "No outstanding balances with roommates this month." });
+      : MB.emptyState({ art: "images/illu-handshake.webp", title: "You're all settled", text: "" });
   }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));
 })();

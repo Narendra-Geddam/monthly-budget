@@ -42,7 +42,7 @@
   }
 
   const APP_VERSION = "40";
-  const MANIFEST_HREF = "manifest.json?v=40";
+  const MANIFEST_HREF = "manifest.json?v=41";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);

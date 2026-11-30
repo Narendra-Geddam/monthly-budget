@@ -33,7 +33,7 @@
   </script>
   <title>Settle up · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=40" />
+  <link rel="manifest" href="manifest.json?v=41" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -51,13 +51,13 @@
         <header class="card-head">
           <div>
             <h1 class="display-title">Settle up</h1>
-            <p class="card-sub">You only see transfers that involve you. After you pay, mark it as paid. It counts when the other person confirms they received it.</p>
+            <p class="card-sub">Pay a roommate, or add a payment you already made.</p>
           </div>
         </header>
         <div id="suggest-list"></div>
       </section>
       <section class="card">
-        <header class="card-head"><div><h3>Record a payment</h3><p class="card-sub">Log cash, UPI, or a bank transfer that already happened.</p></div></header>
+        <header class="card-head"><div><h3>Record a payment</h3><p class="card-sub">If you already paid, add it here.</p></div></header>
         <form id="pay-form" novalidate>
           <label class="field"><span>From</span>
             <input type="text" id="pay-from-label" value="You" disabled />
@@ -73,7 +73,7 @@
               Attach payment screenshot
             </label>
           </div>
-          <p class="card-sub" id="pay-proof-hint">Optional. Add a UPI, GPay, or bank screenshot from your camera or gallery.</p>
+          <p class="card-sub" id="pay-proof-hint">Optional screenshot.</p>
           <img id="pay-proof-preview" class="receipt-thumb" alt="Payment screenshot preview" hidden />
           <p class="form-error" id="pay-error" hidden></p>
           <button type="submit" class="primary-btn" id="pay-save">Save payment</button>

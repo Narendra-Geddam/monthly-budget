@@ -13,7 +13,7 @@
   function activityFilterHref(opts) {
     const o = opts || {};
     const q = new URLSearchParams();
-    if (o.kind && o.kind !== "all") q.set("kind", o.kind);
+    if (o.kind && o.kind !== "mine") q.set("kind", o.kind);
     if (o.person) q.set("person", o.person);
     if (o.room) q.set("room", o.room);
     const s = q.toString();
@@ -48,7 +48,7 @@
     if (st === "voided" || st === "void" || (s && s.voided_at)) return { key: "undone", label: "Undone" };
     if (st === "rejected" || st === "declined" || (s && s.rejected_at && !s.confirmed_at)) return { key: "declined", label: "Declined" };
     if (st === "confirmed" || st === "received" || st === "completed" || (s && s.confirmed_at)) return { key: "confirmed", label: "Confirmed" };
-    return { key: "pending", label: "Waiting for confirmation" };
+    return { key: "pending", label: "Waiting" };
   }
 
   function shareStatus(split, expense) {
@@ -87,7 +87,7 @@
     let text = who + " " + String(row.action || "updated this").replace(/_/g, " ");
     switch (row.action) {
       case "settlement_recorded":
-        text = "Recorded by " + who;
+        text = "Added by " + who;
         break;
       case "settlement_confirmed":
         text = "Confirmed by " + who;
@@ -133,13 +133,13 @@
         text = who + " created the room";
         break;
       case "personal_added":
-        text = "Added by you";
+        text = "Added by " + who;
         break;
       case "personal_edited":
-        text = "Edited by you";
+        text = "Edited by " + who;
         break;
       case "personal_deleted":
-        text = "Deleted by you";
+        text = "Deleted by " + who;
         break;
       default:
         break;
@@ -240,10 +240,8 @@
         <div class="detail-party">${MB.avatarHtml(to, "md")}<span>${escapeHtml(nameOf(s.to_user, members))}</span></div>
       </div>
       <div class="detail-meta">
-        ${kvRow("Room", escapeHtml(room.name || ""))}
-        ${kvRow("Note", method)}
-        ${kvRow("Recorded", escapeHtml(timeOf(recorded)))}
-        ${s.date ? kvRow("Date", escapeHtml(MB.friendlyDate(s.date))) : ""}
+        ${kvRow("Note", method && method !== "UPI" ? method : (method === "UPI" ? "UPI" : ""))}
+        ${kvRow("Date", escapeHtml(MB.friendlyDate(s.date || recorded)))}
       </div>
       ${proof}
       ${historyBlock(hist, members)}
@@ -273,7 +271,24 @@
       actions += `<a class="secondary-btn" href="add-expense.html?id=${encodeURIComponent(e.id)}">Edit</a>
         <button type="button" class="text-btn is-danger" data-detail-act="delete">Delete</button>`;
     }
-    const shareRows = splits.map((s) => {
+    const itemRows = items.length ? `<div class="detail-items">
+      ${items.map((it) => {
+        const names = (it.member_ids || []).map((id) => nameOf(id, members)).join(", ");
+        return `<div class="detail-kv"><span class="k">${escapeHtml(it.description || "Item")}${names ? `<span class="muted"> · ${escapeHtml(names)}</span>` : ""}</span><span class="v">${escapeHtml(formatMoney(it.amount))}</span></div>`;
+      }).join("")}
+      ${Number(e.tax_amount) > 0 ? kvRow("Tax", escapeHtml(formatMoney(e.tax_amount))) : ""}
+      ${Number(e.tip_amount) > 0 ? kvRow("Tip", escapeHtml(formatMoney(e.tip_amount))) : ""}
+    </div>` : "";
+    const hist = mergeExpenseHistory(e, splits, data.history || [], members);
+    const yourShare = mine
+      ? kvRow("Your share", escapeHtml(formatMoney(mine.share_amount)) + " " + statusChip(myStatus.key, myStatus.label))
+      : "";
+    const orderedSplits = splits.slice().sort((a, b) => {
+      if (a.user_id === uid) return -1;
+      if (b.user_id === uid) return 1;
+      return 0;
+    });
+    const shareList = orderedSplits.map((s) => {
       const st = shareStatus(s, e);
       const person = personOf(s.user_id, members);
       return `<div class="detail-share-row">
@@ -285,15 +300,6 @@
         <div class="item-amt">${escapeHtml(formatMoney(s.share_amount))}</div>
       </div>`;
     }).join("");
-    const itemRows = items.length ? `<div class="detail-items">
-      ${items.map((it) => {
-        const names = (it.member_ids || []).map((id) => nameOf(id, members)).join(", ");
-        return `<div class="detail-kv"><span class="k">${escapeHtml(it.description || "Item")}${names ? `<span class="muted"> · ${escapeHtml(names)}</span>` : ""}</span><span class="v">${escapeHtml(formatMoney(it.amount))}</span></div>`;
-      }).join("")}
-      ${Number(e.tax_amount) > 0 ? kvRow("Tax", escapeHtml(formatMoney(e.tax_amount))) : ""}
-      ${Number(e.tip_amount) > 0 ? kvRow("Tip", escapeHtml(formatMoney(e.tip_amount))) : ""}
-    </div>` : "";
-    const hist = mergeExpenseHistory(e, splits, data.history || [], members);
     $("detail-heading").textContent = deleted ? "Deleted expense" : "Expense";
     return `
       <div class="detail-hero">
@@ -302,14 +308,13 @@
         ${deleted ? statusChip("undone", "Deleted") : ""}
       </div>
       <div class="detail-meta">
-        ${kvRow("Category", cat)}
         ${kvRow("Paid by", MB.avatarHtml(payer, "sm") + " " + escapeHtml(nameOf(e.paid_by, members)))}
         ${kvRow("Date", escapeHtml(MB.friendlyDate(e.date)))}
-        ${kvRow("Split", escapeHtml(splitTypeLabel(e, splits, items)))}
-        ${kvRow("Room", escapeHtml(room.name || ""))}
+        ${yourShare}
+        ${cat ? kvRow("Category", cat) : ""}
       </div>
       ${itemRows}
-      ${shareRows ? `<section class="detail-shares"><h3>Shares</h3>${shareRows}</section>` : ""}
+      ${shareList ? `<section class="detail-shares"><h3>Shares</h3>${shareList}</section>` : ""}
       ${historyBlock(hist, members)}
       ${actionsRow(actions)}`;
   }
