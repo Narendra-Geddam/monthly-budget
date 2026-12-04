@@ -7,3 +7,6 @@ node_modules/
 screens/
 supabase/
 netlify/
+api/config.php
+api/vendor/
+.ftp-deploy-sync-state.json

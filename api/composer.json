@@ -1,0 +1,1 @@
+{"require":{"minishlink/web-push":"^9.0"},"config":{"platform":{"php":"8.2.0","ext-gmp":"1","ext-openssl":"1","ext-mbstring":"1","ext-curl":"1","ext-json":"1"},"optimize-autoloader":true}}
