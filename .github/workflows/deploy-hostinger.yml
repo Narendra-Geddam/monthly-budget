@@ -1,0 +1,73 @@
+name: Deploy to Hostinger (budget.audiobooknovels.in)
+
+# Uploads the static app + PHP API over FTPS. Server-only files (api/config.php, and anything else not in this
+# repo) are never uploaded or deleted: FTP-Deploy-Action only removes files it uploaded itself.
+# Required repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR (e.g. /domains/audiobooknovels.in/public_html/budget/)
+# Optional repo variable MB_ROOT_BACKEND: "supabase" (default: root stays on Supabase, PHP build at /next/) or "php".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HOSTINGER_DEPLOY_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+
+      - name: Install PHP dependencies (web-push)
+        working-directory: api
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Lint PHP
+        run: for f in api/index.php api/install.php api/lib/*.php; do php -l "$f"; done
+
+      - name: Assemble site
+        env:
+          ROOT_BACKEND: ${{ vars.MB_ROOT_BACKEND || 'supabase' }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar cf - --exclude=./out --exclude=./.git --exclude=./.github --exclude=./supabase --exclude=./netlify \
+            --exclude=./node_modules --exclude=./screens --exclude=./api --exclude='*.keystore' --exclude='*.jks' \
+            --exclude=./.secrets --exclude=./_redirects --exclude=./_headers --exclude='*.md' --exclude=./netlify.toml . | tar xf - -C out
+          # PHP-backend copy of the app at /next/ (staging)
+          mkdir -p out/next
+          tar cf - -C out --exclude=./next --exclude=./.htaccess . | tar xf - -C out/next
+          printf '\nwindow.MB_BACKEND = "php";\nwindow.MB_API_BASE = "/api/";\n' >> out/next/config.js
+          if [ "$ROOT_BACKEND" = "php" ]; then printf '\nwindow.MB_BACKEND = "php";\nwindow.MB_API_BASE = "/api/";\n' >> out/config.js; fi
+          # API (never includes config.php)
+          mkdir -p out/api
+          cp -a api/index.php api/install.php api/.htaccess api/schema.sql api/lib api/vendor out/api/
+          printf 'Require all denied\n' > out/api/vendor/.htaccess
+          test ! -e out/api/config.php
+          find out -type f | wc -l
+
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./out/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            api/config.php
+
+      - name: Smoke check
+        run: |
+          curl -fsS https://budget.audiobooknovels.in/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://budget.audiobooknovels.in/api/config.php)" = "403"

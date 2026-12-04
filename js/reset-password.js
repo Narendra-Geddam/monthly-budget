@@ -19,6 +19,7 @@
     if (password.length < 8) return showError("auth-error", "Password must be at least 8 characters.");
     if (password !== confirm) return showError("auth-error", "Passwords do not match.");
     const { data } = await client().auth.getSession();
+    if (window.MB_RESET_ERROR) return showError("auth-error", window.MB_RESET_ERROR);
     if (!(data && data.session) && !ready) {
       return showError("auth-error", "Open this page from the reset link in your email. That link expires, so request a new one if it is old.");
     }
