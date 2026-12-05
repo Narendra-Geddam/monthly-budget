@@ -2,16 +2,44 @@
   const MB = window.MB;
   const { $, escapeHtml, formatMoney, showError, hideError, errorMessage } = MB;
   async function main() {
-    const ctx = await MB.bootApp({ title: "Settle up", month: true });
+    const ctx = await MB.bootApp({ title: "Balance & settle up" });
     if (!ctx) return;
     if (!ctx.room) { $("content").innerHTML = MB.emptyState({ art: "images/illu-people.webp", title: "Add your people, near and far", text: "Once you share expenses, you can settle balances here.", href: "dashboard.html", cta: "Go to Home" }); return; }
     const members = (ctx.members && ctx.members.length) ? ctx.members : await MB.loadMembers(ctx.room.id);
-    const { expenses, splits, settlements } = (ctx.expenses && ctx.splits && ctx.settlements) ? ctx : await MB.loadMonthData(ctx.room.id, ctx.month);
+    const { expenses, splits, settlements } = await MB.loadAllRoomData(ctx.room.id);
     const balances = MB.memberBalances(members, expenses, splits, settlements);
     const suggestions = (MB.myTransfers || function (bals, id, ex, sp, st) {
       return MB.settleSuggestions(bals, ex, sp, st).filter((t) => t.from.id === id || t.to.id === id);
     })(balances, ctx.uid, expenses, splits, settlements);
     const byId = Object.fromEntries(members.map((m) => [m.id, m]));
+    // Your balance: one number, everything so far, all months together.
+    const mine = balances.find((b) => b.id === ctx.uid);
+    const myNet = mine ? mine.netAmt : 0;
+    const roomName = (ctx.room && ctx.room.name) || "this room";
+    const kicker = $("my-balance-kicker");
+    const bigEl = $("my-balance-amount");
+    const lineEl = $("my-balance-line");
+    const card = $("my-balance");
+    if (kicker) kicker.textContent = "Your balance in " + roomName;
+    if (Math.abs(myNet) < 0.005) {
+      if (bigEl) bigEl.textContent = "All settled up";
+      if (lineEl) lineEl.textContent = "You don't owe anyone and nobody owes you.";
+      if (card) card.className = "card balance-card is-settled";
+    } else if (myNet > 0) {
+      if (bigEl) bigEl.textContent = formatMoney(myNet);
+      if (lineEl) lineEl.textContent = "Your roommates owe you this in total.";
+      if (card) card.className = "card balance-card is-owed";
+    } else {
+      if (bigEl) bigEl.textContent = formatMoney(-myNet);
+      if (lineEl) lineEl.textContent = "You owe your roommates this in total.";
+      if (card) card.className = "card balance-card is-owe";
+    }
+    const myPending = (splits || []).filter((sp) => sp.user_id === ctx.uid && sp.status === "pending").length;
+    const pendEl = $("my-balance-pending");
+    if (pendEl && myPending) {
+      pendEl.hidden = false;
+      pendEl.innerHTML = myPending + (myPending === 1 ? " bill is" : " bills are") + ' waiting for you to accept, so ' + (myPending === 1 ? "it isn't" : "they aren't") + ' counted yet. <a href="requests.html">Review</a>';
+    }
     const paying = suggestions.filter((t) => t.from.id === ctx.uid);
     const collecting = suggestions.filter((t) => t.to.id === ctx.uid);
 
@@ -67,7 +95,7 @@
       return `<div class="suggest-section"><h3>${escapeHtml(title)}</h3>${rows.map(transferCard).join("")}</div>`;
     }
     if (!suggestions.length) {
-      $("suggest-list").innerHTML = MB.emptyState({ art: "images/illu-handshake.webp", title: "You're all settled", text: "You don't owe anyone, and no one owes you, for this month.", href: "dashboard.html", cta: "Back to Home" });
+      $("suggest-list").innerHTML = `<p class="card-sub">Nothing to pay right now.</p>`;
     } else {
       $("suggest-list").innerHTML = section("You pay", paying) + section("You're owed", collecting);
     }

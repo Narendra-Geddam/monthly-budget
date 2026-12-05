@@ -3088,3 +3088,43 @@ html[data-theme="light"] .home-row-amt.is-owed { color: #2E8B3A; }
 .home-balance.is-owe .home-action.is-primary { color: #8E1B33; }
 .home-balance .home-action.is-primary:hover { background: rgba(255, 255, 255, 0.9); }
 .home-balance #hero-remind.is-primary { background: #fff; color: #1F5A0C; }
+
+/* ---------- v44: light by default, readable contrast, simpler Home and balance pages ---------- */
+/* In light mode lime is only a brand colour for fills; text and buttons use a deep green (white on it is 8.4:1). */
+html[data-theme="light"] {
+  --accent: #2F5711;
+  --accent-strong: #2F5711;
+  --accent-hover: #244510;
+  --accent-soft: rgba(47, 87, 17, 0.12);
+  --mint: #2F5711;
+  --on-accent: #FFFFFF;
+  --muted: #5F5F5A;
+  --nav-inactive: #5F5F5A;
+}
+html[data-theme="light"] .forest-btn,
+html[data-theme="light"] #hero-remind,
+html[data-theme="light"] .avatar-edit,
+html[data-theme="light"] .sheet-row .sheet-icon.is-forest { color: #9FE870; }
+html[data-theme="light"] .card.is-accent,
+html[data-theme="light"] .hero-status.is-settled { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+html[data-theme="light"] .home-row-amt.is-owed { color: #2F5711; }
+html[data-theme="light"] .group-row-net.is-good,
+html[data-theme="light"] .group-card-net.is-good { color: #2F5711; }
+/* Home balance card: darker fills so white text passes 4.5:1 */
+.home-balance { background: linear-gradient(140deg, #2E7D17 0%, #276A12 55%, #1F5A0C 100%); box-shadow: 0 12px 28px rgba(31, 90, 12, 0.24); }
+.home-balance.is-owe { background: linear-gradient(140deg, #C42F49 0%, #A81F3A 58%, #8E1B33 100%); box-shadow: 0 12px 28px rgba(168, 31, 58, 0.24); }
+.home-balance.is-settled { background: var(--surface); }
+.home-balance .home-kicker, .home-balance .home-line { color: #fff; }
+.home-balance.is-settled .home-kicker { color: var(--muted-2); }
+.home-balance.is-settled .home-line { color: var(--muted-2); }
+.home-balance-top { padding: 18px 18px 20px; }
+.home-people { margin: 0; }
+.people-row { padding: 12px 14px; }
+.people-row .home-row-main { flex: 1 1 auto; }
+.people-row .home-row-amt { font-size: 1.05rem; }
+/* Balance card on the Balance & settle up page */
+.balance-card { text-align: left; }
+.balance-kicker { margin: 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); }
+.balance-big { margin: 6px 0 4px; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 9vw, 2.4rem); line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.balance-card.is-owed .balance-big { color: var(--getback); }
+.balance-card.is-owe .balance-big { color: var(--owe); }

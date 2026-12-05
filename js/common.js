@@ -382,14 +382,13 @@
   function applyThemeEarly() {
     try {
       let t = localStorage.getItem(THEME_KEY);
-      if (t !== "light" && t !== "dark") {
-        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      }
+      // No saved choice: light, whatever the phone's own dark-mode setting says.
+      if (t !== "light" && t !== "dark") t = "light";
       document.documentElement.setAttribute("data-theme", t);
       applyThemeColor(t);
     } catch (e) {
-      document.documentElement.setAttribute("data-theme", "dark");
-      try { document.documentElement.style.backgroundColor = THEME_CHROME.dark; } catch (e2) { /* ignore */ }
+      document.documentElement.setAttribute("data-theme", "light");
+      try { document.documentElement.style.backgroundColor = THEME_CHROME.light; } catch (e2) { /* ignore */ }
     }
   }
   applyThemeEarly();
@@ -429,7 +428,7 @@
     return withoutAdminLabel(text);
   }
   function currentTheme() {
-    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   }
   function setTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
@@ -809,120 +808,23 @@
     return !st;
   }
 
-  // Pairwise debts: for each pair, accepted shares on each other's bills,
-  // adjusted only by confirmed settlements between those two people.
-  // An overpayment shows as the receiver owing the extra back. No min-cash-flow.
-  function settleSuggestions(balances, expenses, splits, settlements) {
-    const people = balances || [];
-    const byId = new Map(people.map((b) => [b.id, b]));
-    const ids = people.map((b) => b && b.id).filter(Boolean);
-    const expenseById = new Map((expenses || []).filter((e) => e && e.id).map((e) => [e.id, e]));
-    const transfers = [];
-    for (let i = 0; i < ids.length; i += 1) {
-      for (let j = i + 1; j < ids.length; j += 1) {
-        const a = ids[i];
-        const b = ids[j];
-        let bOwesA = 0;
-        (splits || []).forEach((s) => {
-          if (!s || s.status !== "accepted") return;
-          const exp = expenseById.get(s.expense_id);
-          if (!exp || !exp.paid_by) return;
-          const cents = toCents(s.share_amount);
-          if (exp.paid_by === a && s.user_id === b) bOwesA += cents;
-          else if (exp.paid_by === b && s.user_id === a) bOwesA -= cents;
-        });
-        (settlements || []).forEach((s) => {
-          if (!settlementConfirmed(s)) return;
-          const cents = toCents(s.amount);
-          if (s.from_user === b && s.to_user === a) bOwesA -= cents;
-          else if (s.from_user === a && s.to_user === b) bOwesA += cents;
-        });
-        if (Math.abs(bOwesA) < 1) continue;
-        const personA = byId.get(a) || { id: a, name: "Member" };
-        const personB = byId.get(b) || { id: b, name: "Member" };
-        if (bOwesA > 0) transfers.push({ from: personB, to: personA, amount: fromCents(bOwesA) });
-        else transfers.push({ from: personA, to: personB, amount: fromCents(-bOwesA) });
-      }
+  // One simple rule: everyone's balance is (what they paid for others) minus (their accepted shares),
+  // adjusted by confirmed payments. People who are owed are paid back by people who owe, biggest first.
+  function settleSuggestions(balances) {
+    const cred = (balances || []).filter((b) => b && b.net >= 1).map((b) => ({ p: b, c: b.net })).sort((x, y) => y.c - x.c);
+    const debt = (balances || []).filter((b) => b && b.net <= -1).map((b) => ({ p: b, c: -b.net })).sort((x, y) => y.c - x.c);
+    const out = [];
+    let i = 0;
+    let j = 0;
+    while (i < cred.length && j < debt.length) {
+      const x = Math.min(cred[i].c, debt[j].c);
+      out.push({ from: debt[j].p, to: cred[i].p, amount: fromCents(x) });
+      cred[i].c -= x;
+      debt[j].c -= x;
+      if (cred[i].c < 1) i += 1;
+      if (debt[j].c < 1) j += 1;
     }
-    return cancelDebtCycles(transfers);
-  }
-
-  /* Start from pairwise debts, then repeatedly subtract the smallest edge
-     from every edge in a directed cycle. Never invent a new pair. */
-  function cancelDebtCycles(transfers) {
-    const edges = [];
-    const byKey = new Map();
-    (transfers || []).forEach((t) => {
-      if (!t || !t.from || !t.to) return;
-      const cents = toCents(t.amount);
-      if (cents < 1) return;
-      const key = String(t.from.id) + ">" + String(t.to.id);
-      const prev = byKey.get(key);
-      if (prev) prev.cents += cents;
-      else {
-        const rec = { from: t.from, to: t.to, cents: cents };
-        byKey.set(key, rec);
-        edges.push(rec);
-      }
-    });
-
-    function findCycle() {
-      const adj = new Map();
-      edges.forEach((e) => {
-        if (e.cents < 1) return;
-        if (!adj.has(e.from.id)) adj.set(e.from.id, []);
-        adj.get(e.from.id).push(e);
-      });
-      const visiting = new Set();
-      const visited = new Set();
-      let found = null;
-      function dfs(id, path) {
-        if (found) return;
-        visiting.add(id);
-        path.push(id);
-        (adj.get(id) || []).forEach((e) => {
-          if (found || e.cents < 1) return;
-          const nid = e.to.id;
-          if (visiting.has(nid)) {
-            const start = path.indexOf(nid);
-            if (start >= 0) found = path.slice(start).concat([nid]);
-            return;
-          }
-          if (!visited.has(nid)) dfs(nid, path);
-        });
-        if (found) return;
-        path.pop();
-        visiting.delete(id);
-        visited.add(id);
-      }
-      Array.from(adj.keys()).forEach((id) => {
-        if (!found && !visited.has(id)) dfs(id, []);
-      });
-      return found;
-    }
-
-    let guard = 0;
-    while (guard < 1000) {
-      guard += 1;
-      const cycle = findCycle();
-      if (!cycle || cycle.length < 3) break;
-      const cycEdges = [];
-      let ok = true;
-      for (let i = 0; i < cycle.length - 1; i += 1) {
-        const e = byKey.get(cycle[i] + ">" + cycle[i + 1]);
-        if (!e || e.cents < 1) { ok = false; break; }
-        cycEdges.push(e);
-      }
-      if (!ok || !cycEdges.length) break;
-      const min = Math.min.apply(null, cycEdges.map((e) => e.cents));
-      if (min < 1) break;
-      cycEdges.forEach((e) => { e.cents -= min; });
-    }
-
-    return edges
-      .filter((e) => e.cents >= 1)
-      .map((e) => ({ from: e.from, to: e.to, amount: fromCents(e.cents) }))
-      .sort((a, b) => (b.amount - a.amount) || String(a.from && a.from.name).localeCompare(String(b.from && b.from.name)));
+    return out;
   }
 
   async function loadProfile() {
@@ -998,6 +900,27 @@
     return { expenses, splits, settlements };
   }
 
+  // Everything ever recorded in a room. Balances ("who owes whom") must always use this,
+  // never a single month, because a debt does not disappear when the calendar page turns.
+  async function loadAllRoomData(roomId) {
+    const [exRes, setRes] = await Promise.all([
+      client().from("room_expenses").select("id, room_id, paid_by, created_by, amount, description, category, date, created_at, receipt_path, original_amount, original_currency, fx_rate, tax_amount, tip_amount").eq("room_id", roomId).order("date", { ascending: false }),
+      client().from("settlements").select("id, room_id, from_user, to_user, amount, date, note, created_by, created_at, status, confirmed_at, confirmed_by, rejected_at, rejected_by, voided_at, voided_by, proof_path").eq("room_id", roomId).order("date", { ascending: false }),
+    ]);
+    if (exRes.error) throw exRes.error;
+    if (setRes.error) throw setRes.error;
+    const expenses = exRes.data || [];
+    const settlements = setRes.data || [];
+    let splits = [];
+    if (expenses.length) {
+      const { data, error } = await client().from("expense_splits").select("expense_id, user_id, share_amount, status, responded_at, forced_by, forced_at").in("expense_id", expenses.map((e) => e.id));
+      if (error) throw error;
+      splits = data || [];
+    }
+    return { expenses, splits, settlements };
+  }
+  function inMonth(row, month) { return !!row && String(row.date || "").slice(0, 7) === month; }
+
   async function maybeJoinPendingCode() {
     const params = new URLSearchParams(location.search);
     const q = (params.get("code") || "").trim();
@@ -1023,7 +946,7 @@
   }
 
   function myTransfers(balances, userId, expenses, splits, settlements) {
-    return settleSuggestions(balances || [], expenses, splits, settlements).filter((t) => t && t.from && t.to && (t.from.id === userId || t.to.id === userId));
+    return settleSuggestions(balances || []).filter((t) => t && t.from && t.to && (t.from.id === userId || t.to.id === userId));
   }
   function pendingSettlementFor(settlements, fromId, toId, amount) {
     const list = (settlements || []).filter((s) => s && s.status === "pending" && s.from_user === fromId && s.to_user === toId);
@@ -1362,13 +1285,12 @@
     let msg;
     const other = headline && headline.counterpart;
     const otherName = firstName((other && (other.name || other.display_name)) || "there");
-    const period = (room && isTripRoom(room)) ? "this trip" : "this month";
     if (headline && headline.direction === "owe" && other) {
-      msg = "Hi " + otherName + "! Just a reminder that I owe you " + formatMoney(headline.amount) + " for " + roomName + " on Monthly Budget " + period + ".";
+      msg = "Hi " + otherName + "! Just a reminder that I owe you " + formatMoney(headline.amount) + " for " + roomName + " on Monthly Budget.";
     } else if (headline && (headline.direction === "owed" || headline.direction === "mixed") && other) {
-      msg = "Hi " + otherName + "! Just a reminder that you owe me " + formatMoney(headline.amount) + " for " + roomName + " on Monthly Budget " + period + ". Let's settle up when you can.";
+      msg = "Hi " + otherName + "! Just a reminder that you owe me " + formatMoney(headline.amount) + " for " + roomName + " on Monthly Budget. Let's settle up when you can.";
     } else if (headline && headline.direction === "settled") {
-      msg = "We're all settled up for " + roomName + " on Monthly Budget " + period + " 🎉";
+      msg = "We're all settled up for " + roomName + " on Monthly Budget 🎉";
     } else {
       return "";
     }
@@ -1925,8 +1847,7 @@
       </header>
       <div class="sheet-body">
         ${moreSection("Money", [
-          moreRow("my-share.html", ICONS.wallet, "My share", null, "is-lime"),
-          moreRow("settle.html", ICONS.arrowIn, "Settle up", null, "is-forest"),
+          moreRow("settle.html", ICONS.arrowIn, "Balance &amp; settle up", null, "is-forest"),
           moreRow("requests.html", ICONS.list, "Share requests", "data-pending-badge", "is-mint"),
           moreRow("activity.html?kind=expenses", ICONS.list, "All expenses", null, "is-lime"),
         ].join(""))}
@@ -3507,8 +3428,8 @@
     GROUP_TYPES, roomTypeMeta, isTripRoom, periodBounds, formatDateRange, openGroupSwitcher, openCreateGroupSheet, paintGroupSwitch, groupNetLabel,
     client, uid, currentPage, configured,
     getActiveRoomId, setActiveRoomId,
-    loadRooms, loadMembers, loadMonthData, loadProfile, resolveActiveRoom,
-    memberBalances, settleSuggestions, cancelDebtCycles, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
+    loadRooms, loadMembers, loadMonthData, loadAllRoomData, inMonth, loadProfile, resolveActiveRoom,
+    memberBalances, settleSuggestions, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
     acceptedSplits, splitStatusLabel, splitStatusKey, splitStatusSummary, statusChip,
     friendlyDate, formatEventTime, firstName, relativeTime, formatDateIN, enhanceDateFields, daysLeftInMonth, categoryIcon, categoryAvatarHtml, categoryChip, infoTip, bindInfoTips, closeInfoTip, emptyState, openActionSheet, closeActionSheet, confirmAction, canUndoSettlement, voidSettlement, promptUndoSettlement,
     memberNetChip, balanceHeadline, remindWhatsAppHref, monthSpendSentence, expenseRowHtml, balanceFootnote, paintBalanceNote, personChip, memberRecord, avatarHue, avatarSwatch, avatarSize, avatarHtml,

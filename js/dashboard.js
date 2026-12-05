@@ -221,29 +221,37 @@
 
   const CENT = 0.005;
 
-  function roomStats(room, members, packed, userId) {
-    const expenses = (packed && packed.expenses) || [];
-    const splits = (packed && packed.splits) || [];
-    const settlements = (packed && packed.settlements) || [];
+  // Balance = ALL-TIME (every bill and payment ever). Entries/total = the month chosen at the top.
+  function roomStats(room, members, all, userId, month, waiting) {
+    const expenses = (all && all.expenses) || [];
+    const splits = (all && all.splits) || [];
+    const settlements = (all && all.settlements) || [];
     const balances = MB.memberBalances(members || [], expenses, splits, settlements);
-    const transfers = MB.myTransfers(balances, userId, expenses, splits, settlements);
+    const transfers = MB.myTransfers(balances, userId);
     let owed = 0;
     let owe = 0;
+    const lines = [];
     transfers.forEach((t) => {
-      if (t.to && t.to.id === userId) owed += Number(t.amount) || 0;
-      else if (t.from && t.from.id === userId) owe += Number(t.amount) || 0;
+      if (t.to && t.to.id === userId) {
+        owed += Number(t.amount) || 0;
+        lines.push({ room, person: t.from, amount: Number(t.amount) || 0, dir: "owed" });
+      } else if (t.from && t.from.id === userId) {
+        owe += Number(t.amount) || 0;
+        lines.push({ room, person: t.to, amount: Number(t.amount) || 0, dir: "owe" });
+      }
     });
-    const headline = MB.balanceHeadline(userId, balances, expenses, splits, settlements);
+    const monthExpenses = expenses.filter((e) => MB.inMonth(e, month));
     return {
       room,
       members: members || [],
       owed,
       owe,
       net: owed - owe,
-      entries: expenses.length,
-      total: expenses.reduce((s, e) => s + (Number(e && e.amount) || 0), 0),
-      headline,
-      loaded: !!packed,
+      lines,
+      entries: monthExpenses.length,
+      total: monthExpenses.reduce((s, e) => s + (Number(e && e.amount) || 0), 0),
+      waiting: waiting || 0,
+      loaded: !!all,
     };
   }
 
@@ -266,9 +274,10 @@
     if (!st.loaded) right = `<span class="home-row-amt is-muted">…</span>`;
     else if (st.net > CENT) right = `<span class="home-row-label">You are owed</span><span class="home-row-amt is-owed">${escapeHtml(formatMoney(st.net))}</span>`;
     else if (st.net < -CENT) right = `<span class="home-row-label">You owe</span><span class="home-row-amt is-owe">${escapeHtml(formatMoney(-st.net))}</span>`;
+    else if (st.waiting > 0) right = `<span class="home-row-label">Not settled</span><span class="home-row-amt is-muted">${st.waiting} bill${st.waiting === 1 ? "" : "s"} to accept</span>`;
     else right = `<span class="home-row-amt is-settled">Settled</span>`;
-    const entries = st.loaded ? (st.entries + (st.entries === 1 ? " entry" : " entries") + " · Total " + formatMoney(st.total)) : "Loading…";
-    return `<a class="home-row" href="room.html" data-room-id="${escapeHtml(r.id)}">
+    const entries = st.loaded ? ("This month: " + st.entries + (st.entries === 1 ? " bill" : " bills") + " · " + formatMoney(st.total)) : "Loading…";
+    return `<a class="home-row" href="settle.html" data-room-id="${escapeHtml(r.id)}">
       <span class="home-row-icon" aria-hidden="true">${meta.emoji}</span>
       <span class="home-row-main">
         <span class="home-row-name">${escapeHtml(r.name || "Room")}</span>
@@ -280,7 +289,7 @@
   }
 
   function personalRowHtml(info) {
-    const entries = info ? (info.count + (info.count === 1 ? " entry" : " entries") + " this month") : "Loading…";
+    const entries = info ? ("This month: " + info.count + (info.count === 1 ? " entry" : " entries")) : "Loading…";
     return `<a class="home-row" href="personal.html">
       <span class="home-row-icon is-personal" aria-hidden="true">👛</span>
       <span class="home-row-main">
@@ -288,7 +297,7 @@
         <span class="home-row-sub">Only you</span>
         <span class="home-row-meta">${escapeHtml(entries)}</span>
       </span>
-      <span class="home-row-right"><span class="home-row-label">Total logged</span><span class="home-row-amt is-personal">${escapeHtml(info ? formatMoney(info.total) : "…")}</span></span>
+      <span class="home-row-right"><span class="home-row-label">Spent this month</span><span class="home-row-amt is-personal">${escapeHtml(info ? formatMoney(info.total) : "…")}</span></span>
     </a>`;
   }
 
@@ -306,8 +315,7 @@
 
   function genericRemindHref(room) {
     const name = (room && room.name) || "our room";
-    const period = (room && MB.isTripRoom(room)) ? "this trip" : "this month";
-    return "https://wa.me/?text=" + encodeURIComponent("Hi! Just a reminder to settle up for " + name + " on Monthly Budget " + period + ".");
+    return "https://wa.me/?text=" + encodeURIComponent("Hi! Just a reminder to settle up for " + name + " on Monthly Budget.");
   }
 
   function paintHero(stats) {
@@ -318,12 +326,12 @@
     if (!hero) return;
     const state = net > CENT ? "is-owed" : (net < -CENT ? "is-owe" : "is-settled");
     hero.className = "home-balance " + state;
-    $("home-net").textContent = signedMoney(net);
+    // One overall line: everything so far, all rooms, all months together.
+    $("home-net").textContent = Math.abs(net) < CENT ? "All settled up" : formatMoney(Math.abs(net));
     $("hero-line").textContent = net > CENT
-      ? "Overall, friends owe you " + formatMoney(net)
-      : (net < -CENT ? "Overall, you owe " + formatMoney(-net) : "You're all settled up");
-    $("tot-owed").textContent = formatMoney(owed);
-    $("tot-owe").textContent = formatMoney(owe);
+      ? "Friends owe you this in total"
+      : (net < -CENT ? "You owe friends this in total" : "You don't owe anyone and nobody owes you");
+    paintPeople(stats);
 
     const settle = $("hero-settle");
     const oweRoom = stats.filter((x) => x.owe > CENT).sort((a, b) => b.owe - a.owe)[0];
@@ -335,9 +343,7 @@
     const owedRoom = stats.filter((x) => x.owed > CENT).sort((a, b) => b.owed - a.owed)[0];
     if (remind) {
       if (owedRoom) {
-        const h = owedRoom.headline;
-        const single = h && h.counterpart && (h.lines || []).filter((l) => l.direction === "owed").length === 1;
-        remind.href = (single && MB.remindWhatsAppHref(h, owedRoom.room)) || genericRemindHref(owedRoom.room);
+        remind.href = genericRemindHref(owedRoom.room);
         remind.innerHTML = (MB.ICONS && MB.ICONS.wa ? MB.ICONS.wa : "") + "<span>Remind</span>";
         remind.hidden = false;
       } else {
@@ -355,6 +361,33 @@
         if (id && id !== MB.getActiveRoomId()) MB.setActiveRoomId(id);
       });
     }
+  }
+
+  // One row per person: "Amith owes you ₹307.33".
+  function paintPeople(stats) {
+    const host = $("people-list");
+    const section = $("people-section");
+    if (!host || !section) return;
+    const lines = [];
+    stats.forEach((x) => (x.lines || []).forEach((l) => lines.push(l)));
+    lines.sort((a, b) => b.amount - a.amount);
+    section.hidden = !lines.length;
+    const multiRoom = stats.filter((x) => x.loaded).length > 1;
+    host.innerHTML = lines.map((l) => {
+      const name = MB.firstName((l.person && (l.person.name || l.person.display_name)) || "Roommate");
+      const text = l.dir === "owed" ? (name + " owes you") : ("You owe " + name);
+      const room = multiRoom && l.room ? (l.room.name || "Room") : "";
+      return `<a class="home-row people-row" href="settle.html" data-room-id="${escapeHtml(l.room.id)}">
+        <span class="home-row-main"><span class="home-row-name">${escapeHtml(text)}</span>${room ? `<span class="home-row-sub">${escapeHtml(room)}</span>` : ""}</span>
+        <span class="home-row-amt ${l.dir === "owed" ? "is-owed" : "is-owe"}">${escapeHtml(formatMoney(l.amount))}</span>
+      </a>`;
+    }).join("");
+    host.querySelectorAll("[data-room-id]").forEach((row) => {
+      row.addEventListener("click", () => {
+        const id = row.getAttribute("data-room-id");
+        if (id && id !== MB.getActiveRoomId()) MB.setActiveRoomId(id);
+      });
+    });
   }
 
   function paintRooms(stats, personal) {
@@ -377,12 +410,14 @@
       .select("expense_id").eq("user_id", MB.uid()).eq("status", "pending");
     if (error) throw error;
     const expenseIds = [...new Set((splits || []).map((s) => s.expense_id))];
-    if (!expenseIds.length) return { count: 0, roomId: null };
+    const byRoom = {};
+    if (!expenseIds.length) return { count: 0, roomId: null, byRoom };
     const { data: exps, error: exErr } = await MB.client().from("room_expenses").select("id, room_id").in("id", expenseIds);
     if (exErr) throw exErr;
     const mine = (exps || []).filter((e) => ids.has(e.room_id));
-    const roomIds = [...new Set(mine.map((e) => e.room_id))];
-    return { count: mine.length, roomId: roomIds.length === 1 ? roomIds[0] : null };
+    mine.forEach((e) => { byRoom[e.room_id] = (byRoom[e.room_id] || 0) + 1; });
+    const roomIds = Object.keys(byRoom);
+    return { count: mine.length, roomId: roomIds.length === 1 ? roomIds[0] : null, byRoom };
   }
 
   function paintWaiting(info) {
@@ -391,7 +426,7 @@
     const n = (info && info.count) || 0;
     row.hidden = n < 1;
     if (n < 1) return;
-    $("pending-text").textContent = n + (n === 1 ? " bill waiting for you" : " bills waiting for you");
+    $("pending-text").textContent = n + (n === 1 ? " bill to accept" : " bills to accept");
     if (info.roomId) row.setAttribute("data-room-id", info.roomId);
     else row.removeAttribute("data-room-id");
     if (!row.dataset.bound) {
@@ -404,7 +439,7 @@
   }
 
   async function main() {
-    const ctx = await MB.bootApp({ title: "Home", month: true });
+    const ctx = await MB.bootApp({ title: "Home" });
     if (!ctx) return;
     setupPushBanner().catch(() => {});
     if (!ctx.room) return renderNoRoom();
@@ -413,37 +448,26 @@
       location.reload();
       return;
     }
+    // Balances are all-time. The only month-based numbers on Home are "This month" spending, always the current month.
+    const homeMonth = MB.todayISO().slice(0, 7);
     const rooms = (ctx.rooms || []).filter((r) => r && !r.archived_at);
     if (!rooms.some((r) => r.id === ctx.room.id)) rooms.unshift(ctx.room);
-    const activeMembers = (ctx.members && ctx.members.length) ? ctx.members : await MB.loadMembers(ctx.room.id);
-    const activePacked = (ctx.expenses && ctx.splits) ? ctx : await MB.loadMonthData(ctx.room.id, ctx.month, ctx.room);
-    const activeStats = roomStats(ctx.room, activeMembers, activePacked, ctx.uid);
-
-    // First paint: the active room is ready now; others fill in below.
-    const initial = rooms.map((r) => (r.id === ctx.room.id ? activeStats : roomStats(r, [], null, ctx.uid)));
-    paintHero(initial.filter((x) => x.loaded));
-    paintRooms(initial, null);
-    const waitingFallback = (MB.pendingWithExpense ? MB.pendingWithExpense(ctx.pending, ctx.expenses) : (ctx.pending || [])).length;
-    paintWaiting({ count: waitingFallback, roomId: waitingFallback ? ctx.room.id : null });
-
-    const others = rooms.filter((r) => r.id !== ctx.room.id);
-    const [otherStats, personal, waiting] = await Promise.all([
-      Promise.all(others.map(async (r) => {
-        try {
-          const [members, packed] = await Promise.all([MB.loadMembers(r.id), MB.loadMonthData(r.id, ctx.month, r)]);
-          return roomStats(r, members, packed, ctx.uid);
-        } catch (err) {
-          console.warn(err);
-          return roomStats(r, [], { expenses: [], splits: [], settlements: [] }, ctx.uid);
-        }
-      })),
-      loadPersonal(ctx.month).catch((err) => { console.warn(err); return { count: 0, total: 0 }; }),
+    // One load per room, everything ever recorded. No month filter on balances.
+    const [waiting, personal] = await Promise.all([
       loadWaiting(rooms).catch((err) => { console.warn(err); return null; }),
+      loadPersonal(homeMonth).catch((err) => { console.warn(err); return { count: 0, total: 0 }; }),
     ]);
-    const byId = new Map(otherStats.map((x) => [x.room.id, x]));
-    const all = rooms.map((r) => (r.id === ctx.room.id ? activeStats : byId.get(r.id))).filter(Boolean);
-    paintHero(all);
-    $("tot-personal").textContent = formatMoney(personal.total);
+    const byRoom = (waiting && waiting.byRoom) || {};
+    const all = await Promise.all(rooms.map(async (r) => {
+      try {
+        const [members, data] = await Promise.all([MB.loadMembers(r.id), MB.loadAllRoomData(r.id)]);
+        return roomStats(r, members, data, ctx.uid, homeMonth, byRoom[r.id]);
+      } catch (err) {
+        console.warn(err);
+        return roomStats(r, [], null, ctx.uid, homeMonth, 0);
+      }
+    }));
+    paintHero(all.filter((x) => x.loaded));
     paintRooms(all, personal);
     if (waiting) paintWaiting(waiting);
 

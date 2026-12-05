@@ -35,11 +35,11 @@
   }
 
   async function main() {
-    const ctx = await MB.bootApp({ title: "Members", month: true });
+    const ctx = await MB.bootApp({ title: "Members" });
     if (!ctx) return;
     if (!ctx.room) { $("list").innerHTML = MB.emptyState({ art: "images/illu-people.webp", title: "Add your people, near and far", text: "Roommates will appear here after you join or create a room.", href: "dashboard.html", cta: "Go to Home" }); return; }
     const members = (ctx.members && ctx.members.length) ? ctx.members : await MB.loadMembers(ctx.room.id);
-    const packed = (ctx.expenses && ctx.splits && ctx.settlements) ? ctx : await MB.loadMonthData(ctx.room.id, ctx.month);
+    const packed = await MB.loadAllRoomData(ctx.room.id);
     const { expenses, splits, settlements } = packed;
     const balances = MB.memberBalances(members, expenses, splits, settlements);
     const byId = Object.fromEntries(members.map((m) => [m.id, m]));

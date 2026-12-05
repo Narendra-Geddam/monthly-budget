@@ -3,7 +3,7 @@
   const { $, escapeHtml, formatMoney, netLabel } = MB;
   async function main() {
     const id = new URLSearchParams(location.search).get("id");
-    const ctx = await MB.bootApp({ title: "Member", month: true });
+    const ctx = await MB.bootApp({ title: "Member" });
     if (!ctx) return;
     if (!ctx.room || !id) { $("content").innerHTML = `<p class="empty">Member not found.</p>`; return; }
     const members = await MB.loadMembers(ctx.room.id);
@@ -12,7 +12,7 @@
     const nameEl = $("member-name") || $("shell-title");
     if (nameEl) nameEl.textContent = person.display_name;
     document.title = person.display_name + " · Monthly Budget";
-    const { expenses, splits, settlements } = await MB.loadMonthData(ctx.room.id, ctx.month);
+    const { expenses, splits, settlements } = await MB.loadAllRoomData(ctx.room.id);
     const balances = MB.memberBalances(members, expenses, splits, settlements);
     const row = balances.find((b) => b.id === id);
     const net = netLabel(row.netAmt);
