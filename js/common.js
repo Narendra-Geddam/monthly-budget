@@ -419,6 +419,11 @@
   function errorMessage(err) {
     if (!err) return "Something went wrong.";
     let text = (err.message || err.error_description || String(err));
+    const code = String(err.code || err.error || err.status || "");
+    const raw = text + " " + code;
+    if (/over_email_send_rate_limit|email_rate_limit|rate.?limit|too many requests|429/i.test(raw)) {
+      return "Too many requests, try again in an hour";
+    }
     text = text
       .replace(/^.*?(Not authenticated|You are not a member of this room|Payer must be a room member|All participants must be room members|Splits must add up to the expense amount|At least one split is required|Only the person who added this expense can edit it|Expense not found|Enter a valid 6-character join code|No room found for that code|Room name is required)/i, "$1");
     return withoutAdminLabel(text);

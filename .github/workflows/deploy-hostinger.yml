@@ -1,9 +1,10 @@
 name: Deploy to Hostinger (budget.audiobooknovels.in)
 
-# Uploads the static app + PHP API over FTPS. Server-only files (api/config.php, and anything else not in this
-# repo) are never uploaded or deleted: FTP-Deploy-Action only removes files it uploaded itself.
-# Required repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR (e.g. /domains/audiobooknovels.in/public_html/budget/)
-# Optional repo variable MB_ROOT_BACKEND: "supabase" (default: root stays on Supabase, PHP build at /next/) or "php".
+# Uploads the static, Supabase-backed frontend only. The unused PHP staging tree at /next/ and
+# the /api/ folder on the server are left alone: FTP-Deploy-Action only removes files it uploaded.
+# Required repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR
+#   (e.g. /domains/audiobooknovels.in/public_html/budget/)
+# The workflow is inert until vars.HOSTINGER_DEPLOY_ENABLED=true.
 on:
   push:
     branches: [main]
@@ -20,37 +21,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          tools: composer:v2
-
-      - name: Install PHP dependencies (web-push)
-        working-directory: api
-        run: composer install --no-dev --optimize-autoloader --no-interaction
-
-      - name: Lint PHP
-        run: for f in api/index.php api/install.php api/lib/*.php; do php -l "$f"; done
-
-      - name: Assemble site
-        env:
-          ROOT_BACKEND: ${{ vars.MB_ROOT_BACKEND || 'supabase' }}
+      - name: Assemble static site
         run: |
           set -euo pipefail
           mkdir -p out
           tar cf - --exclude=./out --exclude=./.git --exclude=./.github --exclude=./supabase --exclude=./netlify \
             --exclude=./node_modules --exclude=./screens --exclude=./api --exclude='*.keystore' --exclude='*.jks' \
-            --exclude=./.secrets --exclude=./_redirects --exclude=./_headers --exclude='*.md' --exclude=./netlify.toml . | tar xf - -C out
-          # PHP-backend copy of the app at /next/ (staging)
-          mkdir -p out/next
-          tar cf - -C out --exclude=./next --exclude=./.htaccess . | tar xf - -C out/next
-          printf '\nwindow.MB_BACKEND = "php";\nwindow.MB_API_BASE = "/api/";\n' >> out/next/config.js
-          if [ "$ROOT_BACKEND" = "php" ]; then printf '\nwindow.MB_BACKEND = "php";\nwindow.MB_API_BASE = "/api/";\n' >> out/config.js; fi
-          # API (never includes config.php)
-          mkdir -p out/api
-          cp -a api/index.php api/install.php api/.htaccess api/schema.sql api/lib api/vendor out/api/
-          printf 'Require all denied\n' > out/api/vendor/.htaccess
-          test ! -e out/api/config.php
+            --exclude=./.secrets --exclude=./_redirects --exclude=./_headers --exclude='*.md' --exclude=./netlify.toml \
+            --exclude=./composer.json --exclude=./composer.lock . | tar xf - -C out
+          # Never ship a PHP-backend flag on the live root
+          if grep -q 'MB_BACKEND' out/config.js 2>/dev/null; then
+            echo "config.js must stay on Supabase (no MB_BACKEND)" >&2
+            exit 1
+          fi
+          test ! -e out/api
+          test ! -e out/next
           find out -type f | wc -l
 
       - name: Upload over FTPS
@@ -65,9 +50,10 @@ jobs:
           exclude: |
             **/.git*
             **/.git*/**
-            api/config.php
+            api/**
+            next/**
 
       - name: Smoke check
         run: |
-          curl -fsS https://budget.audiobooknovels.in/api/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' https://budget.audiobooknovels.in/api/config.php)" = "403"
+          curl -fsS https://budget.audiobooknovels.in/version.json
+          curl -fsS https://budget.audiobooknovels.in/js/login.js | grep -q "Sending"

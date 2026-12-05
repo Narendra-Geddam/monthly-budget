@@ -65,6 +65,8 @@
     <form id="forgot-form" hidden>
       <p class="card-sub">We'll email a reset link using Supabase's built-in mail (there's a low hourly limit). Enter the email on your account.</p>
       <label class="field"><span>Email</span><input type="email" id="forgot-email" autocomplete="email" placeholder="you@example.com" /></label>
+      <p class="form-error" id="forgot-error" hidden></p>
+      <p class="form-ok" id="forgot-ok" hidden></p>
       <div class="btn-row">
         <button type="submit" class="primary-btn" id="forgot-submit">Send reset link</button>
         <button type="button" class="secondary-btn" id="forgot-cancel">Back to log in</button>

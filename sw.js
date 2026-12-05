@@ -110,7 +110,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // includes Supabase storage avatars
   if (/\/storage\/v1\//.test(url.pathname) || /\/avatars\//.test(url.pathname)) return;
   if (url.pathname.startsWith("/.netlify/")) return;
-  if (url.pathname.startsWith("/api/")) return; // PHP API: never cache
   // Never intercept the SW script itself — a cached sw.js would prevent updates.
   if (isServiceWorkerFile(url.pathname) || isVersionFile(url.pathname)) return;
   event.respondWith((async () => {
@@ -181,7 +180,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
     const anon = self.SUPABASE_ANON_KEY;
     const vapid = self.VAPID_PUBLIC_KEY;
     const old = event.oldSubscription && event.oldSubscription.toJSON ? event.oldSubscription.toJSON() : null;
-    if ((self.MB_BACKEND !== "php" && (!url || !anon)) || !vapid || !old || !old.endpoint || !old.keys || !old.keys.auth) return;
+    if (!url || !anon || !vapid || !old || !old.endpoint || !old.keys || !old.keys.auth) return;
     let next = event.newSubscription;
     if (!next) {
       const pad = "=".repeat((4 - (vapid.length % 4)) % 4);
@@ -191,14 +190,6 @@ self.addEventListener("pushsubscriptionchange", (event) => {
       next = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     }
     const sub = next.toJSON();
-    if (self.MB_BACKEND === "php") {
-      await fetch((self.MB_API_BASE || "/api/") + "push/rotate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ old_endpoint: old.endpoint, old_auth: old.keys.auth, subscription: sub }),
-      });
-      return;
-    }
     await fetch(url + "/functions/v1/send-push", {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: anon, Authorization: "Bearer " + anon },
