@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "45";
-  const MANIFEST_HREF = "manifest.json?v=45";
+  const APP_VERSION = "46";
+  const MANIFEST_HREF = "manifest.json?v=46";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -668,6 +668,19 @@
     return ids.map((id, i) => ({ user_id: id, share_amount: fromCents(base + (i < rem ? 1 : 0)) }));
   }
 
+  // Bills whose payer has a share row that is not accepted yet: the payer has not confirmed paying.
+  function unconfirmedExpenseIds(expenses, splits) {
+    const payerOf = new Map((expenses || []).filter((e) => e && e.id).map((e) => [e.id, e.paid_by]));
+    const out = new Set();
+    (splits || []).forEach((s) => {
+      if (s && payerOf.get(s.expense_id) === s.user_id && s.status !== "accepted") out.add(s.expense_id);
+    });
+    return out;
+  }
+  function payerConfirmed(expense, splits) {
+    if (!expense) return true;
+    return !unconfirmedExpenseIds([expense], (splits || []).filter((s) => s && s.expense_id === expense.id)).has(expense.id);
+  }
   function memberBalances(members, expenses, splits, settlements) {
     const map = new Map();
     members.forEach((m) => {
@@ -692,19 +705,21 @@
       return !st;
     };
     const expenseById = new Map((expenses || []).filter((e) => e && e.id).map((e) => [e.id, e]));
+    // A bill added by someone else for a payer counts only after that payer confirms it.
+    const unconfirmed = unconfirmedExpenseIds(expenses, splits);
     (expenses || []).forEach((e) => {
-      if (!e || !e.paid_by) return;
+      if (!e || !e.paid_by || unconfirmed.has(e.id)) return;
       ensure(e.paid_by).paid += toCents(e.amount);
     });
     (splits || []).forEach((s) => {
       if (!s) return;
       const cents = toCents(s.share_amount);
       const exp = expenseById.get(s.expense_id);
-      if (s.status === "accepted") {
+      if (s.status === "accepted" && !unconfirmed.has(s.expense_id)) {
         if (s.user_id) ensure(s.user_id).share += cents;
         if (exp && exp.paid_by) ensure(exp.paid_by).collected += cents;
-      } else if (s.status === "pending") {
-        if (exp && exp.paid_by && exp.paid_by !== s.user_id) {
+      } else if (s.status === "pending" || (s.status === "accepted" && unconfirmed.has(s.expense_id))) {
+        if (exp && exp.paid_by && exp.paid_by !== s.user_id && cents > 0) {
           const payer = ensure(exp.paid_by);
           const debtor = ensure(s.user_id);
           payer.pendingIn += cents;
@@ -1348,7 +1363,8 @@
       : "";
     const title = expense.description || "Expense";
     const payerName = firstName(displayName(expense.paid_by, members) || payer.display_name || payer.name);
-    const subKind = minePaid ? "You paid" : payerName + " paid";
+    const waitingPayer = !payerConfirmed(expense, allSplits);
+    const subKind = (minePaid ? "You paid" : payerName + " paid") + (waitingPayer ? (minePaid ? " · confirm it" : " · waiting for " + payerName + " to confirm") : "");
     return `<a class="list-item expense-row" href="${escapeHtml(href)}">
       ${avatarHtml(payer, "md")}
       <div class="expense-copy">
@@ -1425,17 +1441,20 @@
       const e = r.expense;
       if (!e || !e.id) return "";
       const payer = memberRecord(e.paid_by, members);
+      const isPayerConfirm = e.paid_by === uid() && e.created_by !== uid();
       const pendingHref = (MB.activityDetailHref && MB.activityDetailHref("expense", e.id)) || ("add-expense.html?id=" + e.id);
       return `<article class="pending-card" data-expense-id="${escapeHtml(e.id)}">
         ${rowLink(pendingHref, e.description)}
         <div>
           <div class="item-title">${escapeHtml(e.description)}</div>
           <div class="item-sub">${categoryChip(e.category)} · ${escapeHtml(friendlyDate(e.date))} · paid by ${personChip(payer, members, "sm")}</div>
-          <div class="item-sub">Your share ${escapeHtml(formatMoney(r.share_amount))} ${infoTip("Your share is the part of this expense that you are responsible for.")}</div>
+          ${isPayerConfirm
+            ? `<div class="item-sub"><strong>${escapeHtml(firstName(displayName(e.created_by, members) || "Someone"))} says you paid ${escapeHtml(formatMoney(e.amount))}.</strong> ${Number(r.share_amount) > 0 ? "Your share " + escapeHtml(formatMoney(r.share_amount)) + "." : "You have no share."} It counts once you confirm.</div>`
+            : `<div class="item-sub">Your share ${escapeHtml(formatMoney(r.share_amount))} ${infoTip("Your share is the part of this expense that you are responsible for.")}</div>`}
         </div>
         <div class="btn-row compact share-respond">
-          <button type="button" class="primary-btn" data-accept="${escapeHtml(e.id)}">Accept</button>
-          <button type="button" class="danger-btn ghost" data-decline="${escapeHtml(e.id)}">Decline</button>
+          <button type="button" class="primary-btn" data-accept="${escapeHtml(e.id)}">${isPayerConfirm ? "Yes, I paid" : "Accept"}</button>
+          <button type="button" class="danger-btn ghost" data-decline="${escapeHtml(e.id)}">${isPayerConfirm ? "I didn't pay" : "Decline"}</button>
         </div>
       </article>`;
     }).join("");
@@ -3455,7 +3474,7 @@
     client, uid, currentPage, configured,
     getActiveRoomId, setActiveRoomId,
     loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
-    memberBalances, settleSuggestions, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
+    memberBalances, unconfirmedExpenseIds, payerConfirmed, settleSuggestions, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
     acceptedSplits, splitStatusLabel, splitStatusKey, splitStatusSummary, statusChip,
     friendlyDate, formatEventTime, firstName, relativeTime, formatDateIN, enhanceDateFields, daysLeftInMonth, categoryIcon, categoryAvatarHtml, categoryChip, infoTip, bindInfoTips, closeInfoTip, emptyState, openActionSheet, closeActionSheet, confirmAction, canUndoSettlement, voidSettlement, promptUndoSettlement,
     memberNetChip, balanceHeadline, remindWhatsAppHref, monthSpendSentence, expenseRowHtml, balanceFootnote, paintBalanceNote, personChip, memberRecord, avatarHue, avatarSwatch, avatarSize, avatarHtml,

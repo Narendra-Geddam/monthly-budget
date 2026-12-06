@@ -235,9 +235,16 @@
         sub = "The person who added it can edit the split.";
         state = "declined";
       } else {
-        title = actorName + " added " + expName + totalBit + shareBit;
-        sub = "Tap Accept if this looks right.";
-        if (expense) actions = [{ label: "Accept", kind: "primary", act: "accept", id: expense.id }];
+        const payerConfirm = payload.payer_confirm || (expense && expense.paid_by === uid && expense.created_by !== uid);
+        if (payerConfirm) {
+          title = actorName + " added " + expName + totalBit + " as paid by you";
+          sub = (shareAmt ? "Your share " + money(shareAmt) + ". " : "") + "Confirm if you paid it.";
+          if (expense) actions = [{ label: "Yes, I paid", kind: "primary", act: "accept", id: expense.id }];
+        } else {
+          title = actorName + " added " + expName + totalBit + shareBit;
+          sub = "Tap Accept if this looks right.";
+          if (expense) actions = [{ label: "Accept", kind: "primary", act: "accept", id: expense.id }];
+        }
       }
       href = (MB.activityDetailHref && expense && expense.id ? MB.activityDetailHref("expense", expense.id) : (n.link || "activity.html"));
     } else if (type === "share_force_accepted") {

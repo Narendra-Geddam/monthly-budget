@@ -7,6 +7,11 @@
   let splitMode = "all";
   let editing = null;
 
+  function paintModeButtons() {
+    const key = splitMode === "custom" ? "custom" : "all";
+    document.querySelectorAll("[data-split-mode]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-split-mode") === key));
+  }
+
   function selectedMemberIds() {
     if (splitMode === "all") return members.map((m) => m.id);
     const boxes = [...document.querySelectorAll("[data-split-id]")];
@@ -17,8 +22,8 @@
 
   let isManager = false;
   let initialSelected = null;
-  const STATUS_LABEL = { paid: "Paid", pending: "Waiting", accepted: "Accepted", declined: "Declined" };
-  const STATUS_RANK = { paid: 0, pending: 1, declined: 2, accepted: 3 };
+  const STATUS_LABEL = { paid: "Paid", confirm: "Paid · not confirmed yet", pending: "Waiting", accepted: "Accepted", declined: "Declined" };
+  const STATUS_RANK = { paid: 0, confirm: 0, pending: 1, declined: 2, accepted: 3 };
 
   function statusFor(userId) {
     if (!editing) return null;
@@ -33,7 +38,12 @@
 
   // paid | pending | accepted | declined | null (not part of this expense yet)
   function shareStatusKey(userId) {
-    if (userId === payerId()) return "paid";
+    if (userId === payerId()) {
+      const row = editing && !editing.personal && editing.paid_by === userId ? (editing.splits || []).find((s) => s.user_id === userId) : null;
+      if (row && row.status === "pending") return "confirm";
+      if (row && row.status === "declined") return "declined";
+      return "paid";
+    }
     if (!editing || editing.personal) return null;
     const row = (editing.splits || []).find((s) => s.user_id === userId);
     if (!row) return null;
@@ -63,7 +73,7 @@
   function statusPill(userId) {
     const st = shareStatusKey(userId);
     if (!st || (!editing && st !== "paid")) return "";
-    const cls = st === "paid" ? "is-paid" : "is-" + st;
+    const cls = st === "paid" ? "is-paid" : (st === "confirm" ? "is-pending" : "is-" + st);
     return `<span class="status-pill ${cls}">${STATUS_LABEL[st]}</span>`;
   }
 
@@ -112,6 +122,21 @@
       </label>${action}</div>`;
   }
 
+  // When someone else paid, say plainly what happens next.
+  function paintPayerNote() {
+    const el = $("payer-note");
+    if (!el) return;
+    const pid = payerId();
+    const me = MB.uid();
+    const changed = !editing || editing.paid_by !== pid;
+    const k = (typeof kind === "undefined") ? "room" : kind;
+    if (k !== "room" || !pid || pid === me || !changed) { el.hidden = true; return; }
+    const m = members.find((x) => x.id === pid);
+    const name = MB.firstName ? MB.firstName(nameOf(m)) : nameOf(m);
+    el.textContent = name + " will get a request to confirm they paid. The bill counts in balances once " + name + " confirms.";
+    el.hidden = false;
+  }
+
   function paintSplitSummary(shares) {
     const el = $("split-summary");
     if (!el) return;
@@ -145,6 +170,7 @@
       host.querySelectorAll("[data-custom-id]").forEach((el) => el.addEventListener("input", () => { updateSplitSum(); paintSplitSummary(collectSplits()); }));
       updateSplitSum();
       paintSplitSummary(collectSplits());
+      paintPayerNote();
       if (typeof validateExpense === "function") validateExpense(false);
       return;
     }
@@ -153,12 +179,14 @@
     host.innerHTML = list.map((m) => {
       const share = shares.find((s) => s.user_id === m.id);
       const checked = ids.includes(m.id) ? "checked" : "";
-      const box = splitMode === "selected" ? `<input type="checkbox" data-split-id="${escapeHtml(m.id)}" ${checked} aria-label="Include ${escapeHtml(nameOf(m))}" />` : "";
+      const box = `<input type="checkbox" data-split-id="${escapeHtml(m.id)}" ${checked} aria-label="Include ${escapeHtml(nameOf(m))}" />`;
       return shareRowHtml(m, { control: box, amount: share ? share.share_amount : null });
     }).join("");
-    if (splitMode === "selected") {
-      host.querySelectorAll("[data-split-id]").forEach((el) => el.addEventListener("change", renderSplitUi));
-    }
+    host.querySelectorAll("[data-split-id]").forEach((el) => el.addEventListener("change", () => {
+      if (splitMode === "all") splitMode = "selected";
+      renderSplitUi();
+    }));
+    paintPayerNote();
     paintSplitSummary(shares);
     if (typeof validateExpense === "function") validateExpense(false);
   }
@@ -169,7 +197,12 @@
     const el = $("split-sum");
     if (!el) return;
     const diff = Math.round((sum - amount) * 100) / 100;
-    el.textContent = diff === 0 ? "Splits add up to the amount." : `Splits total ${formatMoney(sum)} (${diff > 0 ? "over" : "under"} by ${formatMoney(Math.abs(diff))}).`;
+    el.classList.toggle("is-ok", diff === 0 && amount > 0);
+    el.classList.toggle("is-off", diff !== 0);
+    if (!amount) el.textContent = "Enter the total first, then each person's amount. Leave someone blank to leave them out.";
+    else if (diff === 0) el.textContent = "✓ Adds up to " + formatMoney(amount) + ".";
+    else if (diff < 0) el.textContent = formatMoney(-diff) + " left to split (of " + formatMoney(amount) + ").";
+    else el.textContent = formatMoney(diff) + " too much. The amounts add up to " + formatMoney(sum) + ", the total is " + formatMoney(amount) + ".";
   }
 
   function collectSplits() {
@@ -626,7 +659,7 @@
         if (!p) return;
         const ids = p.members || [];
         splitMode = ids.length === members.length ? "all" : "selected";
-        document.querySelectorAll("[data-split-mode]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-split-mode") === splitMode));
+        paintModeButtons();
         renderSplitUi();
         if (splitMode === "selected") {
           document.querySelectorAll("[data-split-id]").forEach((el) => { el.checked = ids.includes(el.getAttribute("data-split-id")); });
@@ -874,9 +907,7 @@
       const def = ctx.room.default_split_method;
       if (def === "equal_selected") splitMode = "selected";
       if (def === "custom") splitMode = "custom";
-      document.querySelectorAll("[data-split-mode]").forEach((btn) => {
-        btn.classList.toggle("is-active", btn.getAttribute("data-split-mode") === (splitMode === "all" ? "all" : splitMode));
-      });
+      paintModeButtons();
     }
 
     if (id && kind === "personal") {
@@ -903,15 +934,14 @@
       if (MB.syncCategoryPicker) MB.syncCategoryPicker($("exp-category"));
       $("exp-date").value = exp.date;
       $("exp-paid-by").value = exp.paid_by;
-      const involved = new Set((splits || []).map((s) => s.user_id));
-      const amts = (splits || []).map((s) => Number(s.share_amount) || 0);
+      const realShares = (splits || []).filter((s) => Number(s.share_amount) > 0);
+      const involved = new Set(realShares.map((s) => s.user_id));
+      const amts = realShares.map((s) => Number(s.share_amount) || 0);
       const evenly = amts.length > 0 && (Math.max(...amts) - Math.min(...amts)) <= 0.011;
       if (evenly && members.every((m) => involved.has(m.id))) splitMode = "all";
       else if (evenly) { splitMode = "selected"; initialSelected = involved; }
       else splitMode = "custom";
-      document.querySelectorAll("[data-split-mode]").forEach((btn) => {
-        btn.classList.toggle("is-active", btn.getAttribute("data-split-mode") === splitMode);
-      });
+      paintModeButtons();
       document.querySelector('#kind-toggle [data-kind="personal"]').disabled = true;
       const canEdit = exp.created_by === ctx.uid || ctx.isAdmin;
       $("exp-delete").hidden = !canEdit;
@@ -943,7 +973,7 @@
     document.querySelectorAll("[data-split-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         splitMode = btn.getAttribute("data-split-mode");
-        document.querySelectorAll("[data-split-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        paintModeButtons();
         renderSplitUi();
       });
     });

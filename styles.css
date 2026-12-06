@@ -3131,3 +3131,9 @@ html[data-theme="light"] .group-card-net.is-good { color: #2F5711; }
 .balance-big { margin: 6px 0 4px; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 9vw, 2.4rem); line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
 .balance-card.is-owed .balance-big { color: var(--getback); }
 .balance-card.is-owe .balance-big { color: var(--owe); }
+
+/* v46: who paid + custom split feedback */
+.payer-note { margin: -4px 0 12px; font-size: .9rem; }
+#split-sum { font-weight: 600; margin-top: 8px; }
+#split-sum.is-ok { color: var(--income, #2F5711); }
+#split-sum.is-off { color: var(--danger, #b91c1c); }

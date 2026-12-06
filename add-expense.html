@@ -33,7 +33,7 @@
   </script>
   <title>Add expense · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=45" />
+  <link rel="manifest" href="manifest.json?v=46" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -97,12 +97,12 @@
       <label class="field"><span>Date</span><input type="date" id="exp-date" required /></label>
       <div id="room-fields">
       <label class="field"><span>Paid by</span><select id="exp-paid-by" class="select" required></select></label>
+      <p class="notice payer-note" id="payer-note" hidden></p>
       <div class="field" data-required>
         <span>Split <span class="req" aria-hidden="true">*</span></span>
         <div class="segmented" role="group" aria-label="Split type">
-          <button type="button" class="seg-btn is-active" data-split-mode="all" aria-label="Everyone equally">Equal</button>
-          <button type="button" class="seg-btn" data-split-mode="selected" aria-label="Selected equally">Selected</button>
-          <button type="button" class="seg-btn" data-split-mode="custom" aria-label="Custom amounts">Custom</button>
+          <button type="button" class="seg-btn is-active" data-split-mode="all" aria-label="Split equally between the ticked people">Equally</button>
+          <button type="button" class="seg-btn" data-split-mode="custom" aria-label="Type each person's amount">Custom amounts</button>
         </div>
       </div>
       <div class="field" id="preset-row">
@@ -131,7 +131,7 @@
         <p class="card-sub" id="itemize-sum"></p>
         <button type="button" class="text-btn" id="apply-items" hidden>Use these shares</button>
       </details>
-      <p class="card-sub" id="split-hint">Roommates you pick (other than you) get a pending share they must accept. Declined shares are not redistributed automatically.</p>
+      <p class="card-sub" id="split-hint">Everyone in the split except you gets a request to accept their share. A share counts once it is accepted.</p>
       <p class="notice" id="decline-notice" hidden></p>
       <div id="split-status" class="split-status" hidden></div>
       </div>
