@@ -1,0 +1,59 @@
+name: Deploy to Hostinger (budget.audiobooknovels.in)
+
+# Uploads the static, Supabase-backed frontend only. The unused PHP staging tree at /next/ and
+# the /api/ folder on the server are left alone: FTP-Deploy-Action only removes files it uploaded.
+# Required repo secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR
+#   (e.g. /domains/audiobooknovels.in/public_html/budget/)
+# The workflow is inert until vars.HOSTINGER_DEPLOY_ENABLED=true.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HOSTINGER_DEPLOY_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble static site
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          tar cf - --exclude=./out --exclude=./.git --exclude=./.github --exclude=./supabase --exclude=./netlify \
+            --exclude=./node_modules --exclude=./screens --exclude=./api --exclude='*.keystore' --exclude='*.jks' \
+            --exclude=./.secrets --exclude=./_redirects --exclude=./_headers --exclude='*.md' --exclude=./netlify.toml \
+            --exclude=./composer.json --exclude=./composer.lock . | tar xf - -C out
+          # Never ship a PHP-backend flag on the live root
+          if grep -q 'MB_BACKEND' out/config.js 2>/dev/null; then
+            echo "config.js must stay on Supabase (no MB_BACKEND)" >&2
+            exit 1
+          fi
+          test ! -e out/api
+          test ! -e out/next
+          find out -type f | wc -l
+
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./out/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            api/**
+            next/**
+
+      - name: Smoke check
+        run: |
+          curl -fsS https://budget.audiobooknovels.in/version.json
+          curl -fsS https://budget.audiobooknovels.in/js/login.js | grep -q "Sending"
