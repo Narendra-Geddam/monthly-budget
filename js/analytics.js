@@ -25,9 +25,11 @@
     const owe = MB.cssToken("--owe", "#FB7185");
     const getback = MB.cssToken("--getback", "#9FE870");
     if (!values.length) return values.map(() => accent);
-    const max = Math.max(...values);
-    const min = Math.min(...values);
+    const used = values.filter((v) => v > 0);
+    const max = Math.max(...used, 0);
+    const min = used.length ? Math.min(...used) : 0;
     return values.map((v) => {
+      if (v <= 0) return accent;
       if (v === max && (max !== min || values.length === 1)) return owe;
       if (v === min && max !== min) return getback;
       return accent;
@@ -77,8 +79,11 @@
     const idx = keys.indexOf(selected);
     const current = values[idx] || 0;
     const prev = idx > 0 ? values[idx - 1] : 0;
-    const change = prev === 0 ? (current === 0 ? 0 : 100) : ((current - prev) / prev) * 100;
-    const avg = values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0;
+    const change = prev === 0 ? 0 : ((current - prev) / prev) * 100;
+    // Average only over months that had any spending (a new group should not be averaged with empty months).
+    const firstUsed = values.findIndex((v) => v > 0);
+    const used = firstUsed < 0 ? [] : values.slice(firstUsed);
+    const avg = used.length ? used.reduce((s, v) => s + v, 0) / used.length : 0;
     const max = Math.max(0, ...values);
     const maxMonth = keys[values.indexOf(max)] || selected;
     const cats = categoryTotals(expenses, selected);
@@ -179,10 +184,10 @@
 
   function renderDaily(expenses, month, budget) {
     const { start, end } = MB.monthBounds(month);
+    // Build day keys from the text itself. (toISOString() shifts the date back a day in India.)
     const days = [];
-    for (let d = new Date(start + "T00:00:00"); d <= new Date(end + "T00:00:00"); d.setDate(d.getDate() + 1)) {
-      days.push(d.toISOString().slice(0, 10));
-    }
+    const lastDay = Number(end.slice(8, 10));
+    for (let n = 1; n <= lastDay; n += 1) days.push(month + "-" + String(n).padStart(2, "0"));
     const perDay = Object.fromEntries(days.map((d) => [d, 0]));
     expenses.filter((e) => String(e.date).slice(0, 7) === month).forEach((e) => { perDay[e.date] = (perDay[e.date] || 0) + Number(e.amount); });
     const daily = days.map((d) => perDay[d] || 0);
