@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "40";
-  const MANIFEST_HREF = "manifest.json?v=41";
+  const APP_VERSION = "45";
+  const MANIFEST_HREF = "manifest.json?v=45";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -918,6 +918,32 @@
       splits = data || [];
     }
     return { expenses, splits, settlements };
+  }
+
+  // One round trip for Home: members, every expense/split/settlement, bills waiting for me and this
+  // month's personal rows for all the given rooms. Returns null when the database function is not
+  // there (or fails) so the caller can fall back to the separate queries.
+  async function loadHomeData(roomIds, start, end) {
+    try {
+      const { data, error } = await client().rpc("get_home_data", { p_room_ids: roomIds, p_start: start, p_end: end });
+      if (error || !data || !data.rooms) return null;
+      const rooms = {};
+      Object.keys(data.rooms).forEach((id) => {
+        const r = data.rooms[id] || {};
+        rooms[id] = {
+          members: (r.members || []).map((m) => ({
+            id: m.user_id, display_name: m.display_name || "Member", avatar_url: m.avatar_url, phone: m.phone,
+            upi_id: m.upi_id, joined_at: m.joined_at, role: m.role || "member",
+          })),
+          data: { expenses: r.expenses || [], splits: r.splits || [], settlements: r.settlements || [] },
+          waiting: Number(r.waiting) || 0,
+        };
+      });
+      return { rooms, personal: data.personal || [] };
+    } catch (e) {
+      console.warn(e);
+      return null;
+    }
   }
   function inMonth(row, month) { return !!row && String(row.date || "").slice(0, 7) === month; }
 
@@ -2762,7 +2788,7 @@
       const drop = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k === STATE_KEY || k.indexOf(STATE_KEY_PREFIX) === 0)) drop.push(k);
+        if (k && (k === STATE_KEY || k.indexOf(STATE_KEY_PREFIX) === 0 || k.indexOf("monthly-budget-home:") === 0)) drop.push(k);
       }
       drop.forEach((k) => localStorage.removeItem(k));
     } catch (e) { /* ignore */ }
@@ -3428,7 +3454,7 @@
     GROUP_TYPES, roomTypeMeta, isTripRoom, periodBounds, formatDateRange, openGroupSwitcher, openCreateGroupSheet, paintGroupSwitch, groupNetLabel,
     client, uid, currentPage, configured,
     getActiveRoomId, setActiveRoomId,
-    loadRooms, loadMembers, loadMonthData, loadAllRoomData, inMonth, loadProfile, resolveActiveRoom,
+    loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
     memberBalances, settleSuggestions, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
     acceptedSplits, splitStatusLabel, splitStatusKey, splitStatusSummary, statusChip,
     friendlyDate, formatEventTime, firstName, relativeTime, formatDateIN, enhanceDateFields, daysLeftInMonth, categoryIcon, categoryAvatarHtml, categoryChip, infoTip, bindInfoTips, closeInfoTip, emptyState, openActionSheet, closeActionSheet, confirmAction, canUndoSettlement, voidSettlement, promptUndoSettlement,

@@ -438,6 +438,56 @@
     }
   }
 
+  // The last Home numbers are kept on this device, so Home can show them instantly
+  // while the fresh numbers are fetched. They are replaced as soon as the fresh ones arrive.
+  const HOME_CACHE_PREFIX = "monthly-budget-home:";
+  function readHomeCache(uid, month) {
+    try {
+      const w = JSON.parse(localStorage.getItem(HOME_CACHE_PREFIX + uid) || "null");
+      return w && w.month === month && w.payload ? w.payload : null;
+    } catch (e) { return null; }
+  }
+  function writeHomeCache(uid, month, payload) {
+    try { localStorage.setItem(HOME_CACHE_PREFIX + uid, JSON.stringify({ month, at: Date.now(), payload })); } catch (e) { /* ignore */ }
+  }
+
+  // Separate queries, only used if the one-call database function is unavailable.
+  async function fetchHomeSlow(rooms, month) {
+    const [waiting, personal] = await Promise.all([
+      loadWaiting(rooms).catch((err) => { console.warn(err); return null; }),
+      loadPersonal(month).catch((err) => { console.warn(err); return { count: 0, total: 0 }; }),
+    ]);
+    const byRoom = (waiting && waiting.byRoom) || {};
+    const out = { rooms: {}, personal };
+    await Promise.all(rooms.map(async (r) => {
+      try {
+        const [members, data] = await Promise.all([MB.loadMembers(r.id), MB.loadAllRoomData(r.id)]);
+        out.rooms[r.id] = { members, data, waiting: byRoom[r.id] || 0 };
+      } catch (err) { console.warn(err); }
+    }));
+    return out;
+  }
+
+  async function fetchHome(rooms, month) {
+    const b = MB.monthBounds(month);
+    const fast = await MB.loadHomeData(rooms.map((r) => r.id), b.start, b.end);
+    if (!fast) return fetchHomeSlow(rooms, month);
+    const spent = (fast.personal || []).filter((r) => r && r.type === "expense");
+    return { rooms: fast.rooms, personal: { count: spent.length, total: spent.reduce((s, r) => s + (Number(r.amount) || 0), 0) } };
+  }
+
+  function paintHome(rooms, payload, uid, month) {
+    const all = rooms.map((r) => {
+      const p = payload.rooms[r.id];
+      return p ? roomStats(r, p.members, p.data, uid, month, p.waiting) : roomStats(r, [], null, uid, month, 0);
+    });
+    paintHero(all.filter((x) => x.loaded));
+    paintRooms(all, payload.personal || { count: 0, total: 0 });
+    const withWaiting = rooms.filter((r) => payload.rooms[r.id] && payload.rooms[r.id].waiting > 0);
+    const count = withWaiting.reduce((n, r) => n + payload.rooms[r.id].waiting, 0);
+    paintWaiting({ count, roomId: withWaiting.length === 1 ? withWaiting[0].id : null });
+  }
+
   async function main() {
     const ctx = await MB.bootApp({ title: "Home" });
     if (!ctx) return;
@@ -452,27 +502,25 @@
     const homeMonth = MB.todayISO().slice(0, 7);
     const rooms = (ctx.rooms || []).filter((r) => r && !r.archived_at);
     if (!rooms.some((r) => r.id === ctx.room.id)) rooms.unshift(ctx.room);
-    // One load per room, everything ever recorded. No month filter on balances.
-    const [waiting, personal] = await Promise.all([
-      loadWaiting(rooms).catch((err) => { console.warn(err); return null; }),
-      loadPersonal(homeMonth).catch((err) => { console.warn(err); return { count: 0, total: 0 }; }),
-    ]);
-    const byRoom = (waiting && waiting.byRoom) || {};
-    const all = await Promise.all(rooms.map(async (r) => {
-      try {
-        const [members, data] = await Promise.all([MB.loadMembers(r.id), MB.loadAllRoomData(r.id)]);
-        return roomStats(r, members, data, ctx.uid, homeMonth, byRoom[r.id]);
-      } catch (err) {
-        console.warn(err);
-        return roomStats(r, [], null, ctx.uid, homeMonth, 0);
-      }
-    }));
-    paintHero(all.filter((x) => x.loaded));
-    paintRooms(all, personal);
-    if (waiting) paintWaiting(waiting);
 
-    if (ctx.isAdmin) await renderJoinRequests(ctx.room.id, ctx.joinRequests);
-    await renderMyInvites("dash-content");
+    // Invites and join requests load alongside, they never hold the numbers back.
+    const extras = Promise.all([
+      ctx.isAdmin ? renderJoinRequests(ctx.room.id, ctx.joinRequests).catch((e) => console.warn(e)) : null,
+      renderMyInvites("dash-content"),
+    ]);
+
+    // 1. Show the last known numbers right away.
+    const cached = readHomeCache(ctx.uid, homeMonth);
+    let shown = "";
+    if (cached && rooms.every((r) => cached.rooms && cached.rooms[r.id])) {
+      try { paintHome(rooms, cached, ctx.uid, homeMonth); shown = JSON.stringify(cached); } catch (e) { console.warn(e); }
+    }
+    // 2. Fetch the fresh numbers (one call) and replace them if anything changed.
+    const fresh = await fetchHome(rooms, homeMonth);
+    const sig = JSON.stringify(fresh);
+    if (sig !== shown) paintHome(rooms, fresh, ctx.uid, homeMonth);
+    if (Object.keys(fresh.rooms).length === rooms.length) writeHomeCache(ctx.uid, homeMonth, fresh);
+    await extras;
   }
 
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));

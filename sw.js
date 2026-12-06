@@ -1,5 +1,5 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v44";
+const SHELL_CACHE = "mb-shell-v45";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
@@ -13,6 +13,8 @@ const SHELL_FILES = [
   "settle.html",
   "login.html",
   "styles.css",
+  "fonts/plus-jakarta-latin.woff2",
+  "fonts/plus-jakarta-latin-ext.woff2",
   "js/common.js",
   "js/dashboard.js",
   "js/activity.js",
@@ -58,9 +60,10 @@ function isServiceWorkerFile(pathname) {
 function isVersionFile(pathname) {
   return pathname.endsWith("/version.json") || pathname.endsWith("version.json");
 }
-function isNetworkFirst(pathname) {
-  // HTML, JS and CSS are network-first so a new deploy shows up right away.
-  // Cached copies are only used when the device is offline.
+function isAppShell(pathname) {
+  // HTML, JS and CSS. Served instantly from the device copy and refreshed quietly in the
+  // background; a new release changes this file (see SHELL_CACHE), which re-downloads
+  // everything and reloads open pages, so nobody is left on old code.
   return /\.(?:html|js|css)$/i.test(pathname) || /\/$/.test(pathname);
 }
 
@@ -114,14 +117,20 @@ self.addEventListener("fetch", (event) => {
   if (isServiceWorkerFile(url.pathname) || isVersionFile(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    if (isNetworkFirst(url.pathname)) {
-      try {
-        const res = await fetch(req, { cache: "no-store" });
-        if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+    if (isAppShell(url.pathname)) {
+      const key = new Request(url.origin + url.pathname);
+      const hit = await cache.match(key);
+      const refresh = fetch(req, { cache: "no-cache" }).then((res) => {
+        if (res && res.ok && !res.redirected) cache.put(key, res.clone()).catch(() => {});
         return res;
-      } catch (err) {
-        const cached = await cache.match(req);
-        if (cached) return cached;
+      });
+      if (hit) {
+        event.waitUntil(refresh.catch(() => {}));
+        return hit;
+      }
+      try { return await refresh; } catch (err) {
+        const any = await cache.match(key);
+        if (any) return any;
         throw err;
       }
     }
