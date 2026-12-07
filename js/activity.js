@@ -23,6 +23,47 @@
   let loading = false;
   let items = [];
 
+  const SCOPE_KEY = "monthly-budget-activity-scope";
+
+  function isValidScope(id) {
+    return id === "all" || id === "personal" || !!(id && rooms.some((r) => r.id === id));
+  }
+
+  // The room in the header switcher / drawer, or "All rooms" when none is selected.
+  function currentRoomScope() {
+    const id = MB.getActiveRoomId && MB.getActiveRoomId();
+    if (id && rooms.some((r) => r.id === id)) return id;
+    return "all";
+  }
+
+  function readSavedScope() {
+    try { return JSON.parse(sessionStorage.getItem(SCOPE_KEY) || "null"); }
+    catch (e) { return null; }
+  }
+
+  function rememberScope(explicit) {
+    try {
+      sessionStorage.setItem(SCOPE_KEY, JSON.stringify({
+        scope,
+        activeRoom: MB.getActiveRoomId && MB.getActiveRoomId(),
+        explicit: !!explicit,
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  // Default to the header room. Keep an explicit pick (including All rooms) only while
+  // that same header room is still selected; a drawer switch starts fresh on the new room.
+  function initialScope() {
+    const current = currentRoomScope();
+    const active = MB.getActiveRoomId && MB.getActiveRoomId();
+    const saved = readSavedScope();
+    if (saved && saved.explicit && saved.activeRoom === active && isValidScope(saved.scope)) return saved.scope;
+    const q = new URLSearchParams(location.search);
+    const fromUrl = q.get("room") || q.get("scope");
+    if (fromUrl && fromUrl === current) return current;
+    return current;
+  }
+
   function rememberPeople(list) {
     (list || []).forEach((p) => {
       if (!p) return;
@@ -505,6 +546,7 @@
       scopeEl.dataset.bound = "1";
       scopeEl.addEventListener("change", () => {
         scope = scopeEl.value;
+        rememberScope(true);
         syncFilterUrl();
         reload();
       });
@@ -643,9 +685,9 @@
     const q = new URLSearchParams(location.search);
     if (q.get("kind")) kind = q.get("kind");
     if (q.get("person")) person = q.get("person");
-    if (q.get("room") && (q.get("room") === "personal" || rooms.some((r) => r.id === q.get("room")))) scope = q.get("room");
-    if (q.get("scope") && (q.get("scope") === "personal" || rooms.some((r) => r.id === q.get("scope")))) scope = q.get("scope");
+    scope = initialScope();
     paintFilters();
+    syncFilterUrl();
     if (MB.bindActivityDetail) MB.bindActivityDetail();
     $("activity-more").addEventListener("click", () => loadPage(false));
     const sentinel = $("activity-more-wrap");

@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "49";
-  const MANIFEST_HREF = "manifest.json?v=49";
+  const APP_VERSION = "50";
+  const MANIFEST_HREF = "manifest.json?v=50";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -2922,6 +2922,7 @@
       }
       drop.forEach((k) => localStorage.removeItem(k));
     } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem("monthly-budget-activity-scope"); } catch (e) { /* ignore */ }
     try {
       if ("indexedDB" in window) indexedDB.deleteDatabase("monthly-budget");
     } catch (e) { /* ignore */ }
