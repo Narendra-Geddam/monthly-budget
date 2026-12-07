@@ -5,6 +5,8 @@
   const INCOME_CATS = (MB.INCOME_CATS && MB.INCOME_CATS.slice()) || ["Salary", "Freelance", "Refund", "Gift", "Interest", "Other"];
   let members = [];
   let splitMode = "all";
+  let customTouched = false;
+  let customSeed = null;
   let editing = null;
 
   function paintModeButtons() {
@@ -107,7 +109,7 @@
     const you = m.id === MB.uid() ? ` <span class="you-tag">(you)</span>` : "";
     const amountText = opts.amount != null && opts.amount > 0
       ? "share " + formatMoney(opts.amount)
-      : (isPayer ? "no share" : "not included");
+      : "not in the split";
     const payerExtra = "";
     const meta = opts.hideAmount ? `${statusPill(m.id)}` : `${statusPill(m.id)}<span>${escapeHtml(payerExtra + amountText)}</span>`;
     const canForce = editing && !editing.personal && isManager && !isPayer && (st === "pending" || st === "declined");
@@ -163,11 +165,29 @@
       if (!Object.keys(current).length && editing) {
         (editing.splits || []).forEach((s) => { current[s.user_id] = s.share_amount; });
       }
-      host.innerHTML = list.map((m) => shareRowHtml(m, {
+      // Until the person types an amount, Custom starts as an equal split with everyone (payer included).
+      if (!editing && !customTouched && amount > 0) {
+        Object.keys(current).forEach((k) => delete current[k]);
+        equalSplits(amount, customSeed && customSeed.length ? customSeed : members.map((m) => m.id)).forEach((x) => { current[x.user_id] = x.share_amount; });
+      }
+      host.innerHTML = `<div class="split-tools"><button type="button" class="text-btn" id="fill-equal">Fill equally</button></div>` + list.map((m) => shareRowHtml(m, {
         hideAmount: true,
         input: `<input type="number" min="0" step="0.01" inputmode="decimal" data-custom-id="${escapeHtml(m.id)}" value="${escapeHtml(current[m.id] != null ? String(current[m.id]) : "")}" placeholder="0.00" aria-label="${escapeHtml(nameOf(m))} share" />`,
       })).join("") + `<p class="card-sub" id="split-sum"></p>`;
-      host.querySelectorAll("[data-custom-id]").forEach((el) => el.addEventListener("input", () => { updateSplitSum(); paintSplitSummary(collectSplits()); }));
+      host.querySelectorAll("[data-custom-id]").forEach((el) => el.addEventListener("input", (ev) => { if (ev.isTrusted) customTouched = true; updateSplitSum(); paintSplitSummary(collectSplits()); }));
+      const fill = $("fill-equal");
+      if (fill) fill.addEventListener("click", () => {
+        const total = Number($("exp-amount").value) || 0;
+        const ids = members.map((m) => m.id);
+        const parts = equalSplits(total, ids);
+        host.querySelectorAll("[data-custom-id]").forEach((el) => {
+          const row = parts.find((x) => x.user_id === el.getAttribute("data-custom-id"));
+          el.value = row ? String(row.share_amount) : "";
+        });
+        customTouched = true;
+        updateSplitSum(); paintSplitSummary(collectSplits());
+        if (typeof validateExpense === "function") validateExpense(false);
+      });
       updateSplitSum();
       paintSplitSummary(collectSplits());
       paintPayerNote();
@@ -972,7 +992,9 @@
 
     document.querySelectorAll("[data-split-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const prevIds = splitMode === "custom" ? null : selectedMemberIds();
         splitMode = btn.getAttribute("data-split-mode");
+        if (splitMode === "custom") { customTouched = false; customSeed = prevIds; }
         paintModeButtons();
         renderSplitUi();
       });

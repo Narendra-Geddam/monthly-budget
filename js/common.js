@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "46";
-  const MANIFEST_HREF = "manifest.json?v=47";
+  const APP_VERSION = "48";
+  const MANIFEST_HREF = "manifest.json?v=48";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1602,7 +1602,7 @@
             <span class="group-switch-emoji" id="group-switch-emoji" hidden></span>
             <span id="room-name" class="room-name">Monthly Budget</span>
           </p>
-          <button type="button" class="icon-btn group-switch-btn" id="group-switch" aria-haspopup="dialog" aria-label="Switch group" title="Switch group">${ICONS.swap}</button>
+          <button type="button" class="icon-btn group-switch-btn" id="group-switch" aria-haspopup="dialog" aria-label="Open your groups" title="Your groups">${ICONS.swap}</button>
         </div>
         <nav class="desktop-nav" aria-label="Main">
           ${PAGES.filter((p) => p.id !== "profile" && p.id !== "expenses" && p.id !== "add").map((p) => `<a href="${p.href}" class="${p.href === page || (p.id === "members" && page === "member.html") ? "is-active" : ""}">${escapeHtml(p.label)}${p.id === "requests" ? `<span class="badge" data-pending-badge hidden></span>` : ""}</a>`).join("")}
@@ -1749,6 +1749,12 @@
     if (!btn || btn.dataset.bound) return;
     btn.dataset.bound = "1";
     btn.addEventListener("click", () => openGroupSwitcher(lastGroupRooms));
+    // The room name opens the same drawer.
+    const nameBox = $("group-current");
+    if (nameBox) {
+      nameBox.style.cursor = "pointer";
+      nameBox.addEventListener("click", () => openGroupSwitcher(lastGroupRooms));
+    }
   }
   function paintGroupSwitch(room) {
     const nameEl = $("room-name");
@@ -1762,12 +1768,45 @@
       emojiEl.hidden = !room;
     }
     if (kicker) kicker.textContent = room ? meta.label : "Monthly Budget";
-    if (btn) btn.setAttribute("aria-label", room ? ("Switch group, currently " + room.name) : "Create or switch group");
+    if (btn) btn.setAttribute("aria-label", room ? ("Open your groups, current: " + room.name) : "Create or switch group");
+  }
+  // Rooms drawer: slides in from the left over a scrim. Tap outside, swipe left, press Esc or
+  // the close button to dismiss. (No centered popup.)
+  let drawerReturnFocus = null;
+  function closeGroupDrawer(opts) {
+    const root = $("group-drawer");
+    if (!root || root.dataset.closing) return;
+    root.dataset.closing = "1";
+    root.classList.remove("is-open");
+    document.body.classList.remove("gd-lock");
+    window.removeEventListener("keydown", onDrawerKeydown);
+    const done = () => {
+      root.remove();
+      const f = drawerReturnFocus;
+      drawerReturnFocus = null;
+      if (f && f.focus && !(opts && opts.noFocus)) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    };
+    if (opts && opts.immediate) done();
+    else setTimeout(done, 220);
+  }
+  function onDrawerKeydown(e) {
+    if (e.key === "Escape") { e.preventDefault(); closeGroupDrawer(); return; }
+    if (e.key !== "Tab") return;
+    const root = $("group-drawer");
+    if (!root) return;
+    const items = [...root.querySelectorAll("button, a[href]")].filter((el) => !el.disabled);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
   function openGroupSwitcher(rooms) {
     closeActionSheet();
     closeMoreSheet({ skipHistory: true });
     hideFabMenu();
+    closeGroupDrawer({ immediate: true, noFocus: true });
+    ddClose();
+    drawerReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : $("group-switch");
     const list = (rooms || lastGroupRooms || []).filter((r) => r && !r.archived_at);
     const active = getActiveRoomId();
     const rows = list.length ? list.map((r) => {
@@ -1775,56 +1814,88 @@
       const net = groupNetLabel(r.net);
       const current = r.id === active;
       const range = isTripRoom(r) ? formatDateRange(r.start_date, r.end_date) : "";
-      const sub = [meta.label, range, current ? "Current" : ""].filter(Boolean).join(" · ");
-      return `<button type="button" class="sheet-row group-switch-row${current ? " is-current" : ""}" data-group-id="${escapeHtml(r.id)}">
-        <span class="group-switch-emoji" aria-hidden="true">${meta.emoji}</span>
-        <span class="sheet-label">
-          <span class="group-row-name">${escapeHtml(r.name || "Group")}</span>
-          <span class="group-row-sub">${escapeHtml(sub)}</span>
+      const sub = [meta.label, range].filter(Boolean).join(" · ");
+      return `<button type="button" class="gd-row${current ? " is-current" : ""}" data-group-id="${escapeHtml(r.id)}"${current ? ' aria-current="true"' : ""}>
+        <span class="group-switch-emoji gd-emoji" aria-hidden="true">${meta.emoji}</span>
+        <span class="gd-text">
+          <span class="gd-name">${escapeHtml(r.name || "Group")}</span>
+          <span class="gd-sub">${escapeHtml(sub)}</span>
         </span>
-        <span class="group-row-net ${net.cls}">${escapeHtml(net.text)}</span>
+        ${current ? '<span class="gd-current">Current</span>' : `<span class="group-row-net ${net.cls}">${escapeHtml(net.text)}</span>`}
       </button>`;
-    }).join("") : `<p class="sheet-message">You are not in a group yet.</p>`;
-    const back = document.createElement("div");
-    back.className = "sheet-backdrop";
-    back.id = "action-sheet";
-    back.innerHTML = `<div class="sheet action-sheet group-sheet is-confirm" role="dialog" aria-modal="true" aria-labelledby="action-sheet-title">
-      <header class="sheet-head">
-        <p class="sheet-title" id="action-sheet-title">Your groups</p>
-        <button type="button" class="sheet-close" id="action-sheet-close" aria-label="Close">${ICONS.close}</button>
-      </header>
-      <div class="sheet-body">
-        <nav class="sheet-list">${rows}</nav>
-        <div class="sheet-footer-actions">
-          <button type="button" class="primary-btn" id="create-group-btn">Create group</button>
+    }).join("") : `<p class="gd-empty">You are not in a group yet.</p>`;
+    const root = document.createElement("div");
+    root.id = "group-drawer";
+    root.className = "gd-root";
+    root.innerHTML = `<div class="gd-scrim" data-gd-close></div>
+      <aside class="gd-panel" role="dialog" aria-modal="true" aria-labelledby="gd-title">
+        <header class="gd-head">
+          <h2 id="gd-title">Your groups</h2>
+          <button type="button" class="icon-btn gd-close" data-gd-close aria-label="Close">${ICONS.close}</button>
+        </header>
+        <nav class="gd-list" aria-label="Groups">${rows}</nav>
+        <div class="gd-foot">
+          <button type="button" class="primary-btn" id="gd-create">Create a group</button>
+          <a class="outline-btn gd-join" id="gd-join" href="${escapeHtml(withBase("room.html") + "#join")}">Join with an invite code</a>
         </div>
-      </div>
-    </div>`;
-    const finish = () => closeActionSheet();
-    back.addEventListener("click", (e) => { if (e.target === back) finish(); });
-    document.body.appendChild(back);
-    bindSheetViewport();
-    const closeBtn = $("action-sheet-close");
-    if (closeBtn) closeBtn.addEventListener("click", finish);
-    back.querySelectorAll("[data-group-id]").forEach((btn) => {
+      </aside>`;
+    document.body.appendChild(root);
+    document.body.classList.add("gd-lock");
+    const panel = root.querySelector(".gd-panel");
+    void panel.offsetWidth; // start from the off-screen position, then slide in
+    root.classList.add("is-open");
+    root.querySelectorAll("[data-gd-close]").forEach((el) => el.addEventListener("click", () => closeGroupDrawer()));
+    root.querySelectorAll("[data-group-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-group-id");
         const room = list.find((r) => r.id === id);
-        finish();
-        if (!id || id === active) return;
+        if (!id || id === active) { closeGroupDrawer(); return; }
+        closeGroupDrawer({ immediate: true, noFocus: true });
         setActiveRoomId(id);
         if (room) rememberRoomMeta(room);
         location.reload();
       });
     });
-    const createBtn = $("create-group-btn");
-    if (createBtn) createBtn.addEventListener("click", () => {
-      finish();
+    $("gd-create").addEventListener("click", () => {
+      closeGroupDrawer({ immediate: true, noFocus: true });
       openCreateGroupSheet();
     });
-    window.addEventListener("keydown", onActionSheetKeydown);
-    try { (closeBtn || createBtn || back).focus(); } catch (err) { /* ignore */ }
-    return back;
+    // Swipe left to close; the panel follows the finger.
+    let sx = 0, sy = 0, dx = 0, dragging = false, decided = false;
+    const start = (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; dragging = true; decided = false; panel.style.transition = "none"; };
+    const move = (e) => {
+      if (!dragging) return;
+      const t = e.touches[0];
+      const mx = t.clientX - sx, my = t.clientY - sy;
+      if (!decided && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+        decided = true;
+        if (Math.abs(my) > Math.abs(mx)) { dragging = false; panel.style.transition = ""; return; }
+      }
+      if (!decided) return;
+      dx = Math.min(0, mx);
+      panel.style.transform = "translateX(" + dx + "px)";
+      root.querySelector(".gd-scrim").style.opacity = String(Math.max(0, 1 + dx / panel.offsetWidth));
+    };
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      panel.style.transition = "";
+      root.querySelector(".gd-scrim").style.opacity = "";
+      if (dx < -Math.min(70, panel.offsetWidth * 0.25)) { panel.style.transform = ""; closeGroupDrawer(); }
+      else panel.style.transform = "";
+    };
+    panel.addEventListener("touchstart", start, { passive: true });
+    panel.addEventListener("touchmove", move, { passive: true });
+    panel.addEventListener("touchend", end);
+    panel.addEventListener("touchcancel", end);
+    const scrim = root.querySelector(".gd-scrim");
+    scrim.addEventListener("touchstart", start, { passive: true });
+    scrim.addEventListener("touchmove", move, { passive: true });
+    scrim.addEventListener("touchend", end);
+    window.addEventListener("keydown", onDrawerKeydown);
+    const focusEl = root.querySelector(".gd-row.is-current") || root.querySelector(".gd-row") || $("gd-create");
+    setTimeout(() => { try { focusEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 60);
+    return root;
   }
   function typeOptionsHtml(selected) {
     const cur = selected || "home";
@@ -2091,18 +2162,7 @@
     syncCategoryPicker(selectEl);
   }
   function syncCategoryPicker(selectEl) {
-    if (!selectEl) return;
-    const field = selectEl.closest ? selectEl.closest(".field") : selectEl.parentElement;
-    const btn = field && field.querySelector(".cat-picker-btn");
-    if (!btn) return;
-    const val = selectEl.value || "";
-    const ico = btn.querySelector(".cat-picker-ico");
-    const label = btn.querySelector(".cat-picker-label");
-    if (ico) ico.textContent = val ? categoryIcon(val) : "";
-    if (label) label.textContent = val || "Choose a category";
-    btn.classList.toggle("is-empty", !val);
-    if (val) btn.style.setProperty("--cat", colorForCategory(val));
-    else btn.style.removeProperty("--cat");
+    if (selectEl && selectEl._ddBtn) ddPaintButton(selectEl);
   }
   function openCategoryPicker(opts) {
     opts = opts || {};
@@ -2163,41 +2223,10 @@
     return back;
   }
   function bindCategoryPicker(selectEl) {
-    if (!selectEl || selectEl.dataset.catPicker === "1") return;
-    selectEl.dataset.catPicker = "1";
-    selectEl.classList.add("cat-select-hidden");
-    const field = selectEl.closest ? (selectEl.closest(".field") || selectEl.parentElement) : selectEl.parentElement;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cat-picker-btn";
-    btn.setAttribute("aria-haspopup", "dialog");
-    btn.innerHTML = `<span class="cat-picker-ico cat-ico" aria-hidden="true"></span><span class="cat-picker-label"></span><span class="cat-picker-chevron" aria-hidden="true">${ICONS.chevron}</span>`;
-    selectEl.insertAdjacentElement("afterend", btn);
-    btn.addEventListener("click", () => {
-      openCategoryPicker({
-        title: "Category",
-        categories: [...selectEl.options].map((o) => o.value).filter(Boolean),
-        value: selectEl.value,
-        onSelect: (name) => {
-          if (![...selectEl.options].some((o) => o.value === name)) {
-            const opt = document.createElement("option");
-            opt.value = name;
-            opt.textContent = name;
-            selectEl.appendChild(opt);
-          }
-          selectEl.value = name;
-          selectEl.dispatchEvent(new Event("input", { bubbles: true }));
-          selectEl.dispatchEvent(new Event("change", { bubbles: true }));
-          syncCategoryPicker(selectEl);
-        }
-      });
-    });
-    selectEl.addEventListener("change", () => syncCategoryPicker(selectEl));
-    try {
-      const mo = new MutationObserver(() => syncCategoryPicker(selectEl));
-      mo.observe(selectEl, { childList: true, subtree: true });
-    } catch (err) { /* ignore */ }
-    syncCategoryPicker(selectEl);
+    if (!selectEl) return;
+    selectEl.dataset.dsIcons = "cat";
+    enhanceSelect(selectEl);
+    ddPaintButton(selectEl);
   }
 
   function openActionSheet(opts) {
@@ -3548,7 +3577,195 @@
     return (focus) => { attempted = true; return sync(!!focus); };
   }
 
+  // ---------------------------------------------------------------------------
+  // In-app dropdown. Replaces every native <select> (no system popup on Android/iOS).
+  // The real <select> stays in the page, hidden, so values, "change" events, required
+  // checks and every existing line of form code keep working untouched.
+  // ---------------------------------------------------------------------------
+  const DD_NATIVE_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  let ddOpen = null;
+  function ddClose(restoreFocus) {
+    if (!ddOpen) return;
+    const cur = ddOpen;
+    ddOpen = null;
+    cur.list.remove();
+    cur.btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", cur.onOutside, true);
+    window.removeEventListener("resize", cur.onAway);
+    window.removeEventListener("scroll", cur.onScroll, true);
+    if (restoreFocus) { try { cur.btn.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function ddUsesIcons(sel) {
+    return sel.dataset.dsIcons === "cat" || /categ/i.test(sel.id || "");
+  }
+  function ddOptions(sel) {
+    return [...sel.options].map((o) => ({ value: o.value, label: o.textContent, disabled: o.disabled, empty: o.value === "" }));
+  }
+  function ddPaintButton(sel) {
+    const btn = sel._ddBtn;
+    if (!btn) return;
+    const opt = sel.options[sel.selectedIndex];
+    const val = sel.value || "";
+    const label = opt ? opt.textContent : "";
+    const icon = ddUsesIcons(sel) && val ? `<span class="dd-ico cat-ico" aria-hidden="true">${categoryIcon(val)}</span>` : "";
+    const empty = !val;
+    const text = label || (ddUsesIcons(sel) ? "Choose a category" : "Choose");
+    btn.innerHTML = `${icon}<span class="dd-label${empty ? " is-empty" : ""}">${escapeHtml(text)}</span><span class="dd-chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+    btn.disabled = sel.disabled;
+    if (ddUsesIcons(sel) && val) btn.style.setProperty("--cat", colorForCategory(val)); else btn.style.removeProperty("--cat");
+    const aria = sel.getAttribute("aria-label");
+    const fieldLabel = sel.closest(".field") && sel.closest(".field").querySelector(":scope > span");
+    btn.setAttribute("aria-label", (aria || (fieldLabel && fieldLabel.textContent.replace("*", "").trim()) || "Choose") + ": " + text);
+  }
+  function ddPick(sel, value) {
+    if (sel.value === value) return;
+    sel.value = value;
+    sel.dispatchEvent(new Event("input", { bubbles: true }));
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function ddOpenList(sel) {
+    const btn = sel._ddBtn;
+    if (!btn || btn.disabled) return;
+    if (ddOpen && ddOpen.sel === sel) { ddClose(true); return; }
+    ddClose();
+    const opts = ddOptions(sel);
+    const list = document.createElement("div");
+    list.className = "dd-list" + (ddUsesIcons(sel) ? " is-cat" : "");
+    list.setAttribute("role", "listbox");
+    list.tabIndex = -1;
+    const id = "dd-" + Math.random().toString(36).slice(2, 8);
+    list.id = id;
+    let active = Math.max(0, opts.findIndex((o) => o.value === sel.value));
+    const icons = ddUsesIcons(sel);
+    list.innerHTML = opts.map((o, i) => {
+      const on = o.value === sel.value;
+      const ico = icons && o.value ? `<span class="dd-ico cat-ico" aria-hidden="true" style="--cat:${escapeHtml(colorForCategory(o.value))}">${categoryIcon(o.value)}</span>` : "";
+      return `<div class="dd-opt${on ? " is-selected" : ""}${o.empty ? " is-empty" : ""}${o.disabled ? " is-disabled" : ""}" role="option" id="${id}-${i}" data-i="${i}" aria-selected="${on ? "true" : "false"}"${o.disabled ? ' aria-disabled="true"' : ""}>${ico}<span class="dd-opt-label">${escapeHtml(o.label)}</span>${on ? '<span class="dd-check" aria-hidden="true">✓</span>' : ""}</div>`;
+    }).join("");
+    document.body.appendChild(list);
+    const place = () => {
+      const r = btn.getBoundingClientRect();
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const navPad = 72; // keep clear of the bottom bar
+      const spaceBelow = vh - r.bottom - 8 - navPad;
+      const spaceAbove = r.top - 8;
+      const want = Math.min(list.scrollHeight, 320);
+      const below = spaceBelow >= Math.min(want, 180) || spaceBelow >= spaceAbove;
+      const maxH = Math.max(120, Math.min(320, below ? spaceBelow : spaceAbove));
+      list.style.maxHeight = maxH + "px";
+      const h = Math.min(list.scrollHeight, maxH);
+      const width = Math.max(r.width, 160);
+      const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - width - 8));
+      list.style.minWidth = width + "px";
+      list.style.left = left + "px";
+      list.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + "px";
+    };
+    place();
+    const setActive = (i, scroll) => {
+      active = i;
+      list.querySelectorAll(".dd-opt").forEach((el, n) => el.classList.toggle("is-active", n === i));
+      list.setAttribute("aria-activedescendant", id + "-" + i);
+      const el = list.querySelector('[data-i="' + i + '"]');
+      if (el && scroll) el.scrollIntoView({ block: "nearest" });
+    };
+    setActive(active, true);
+    const choose = (i) => {
+      const o = opts[i];
+      if (!o || o.disabled) return;
+      ddClose(true);
+      ddPick(sel, o.value);
+    };
+    list.addEventListener("click", (e) => {
+      const el = e.target.closest(".dd-opt");
+      if (el) choose(Number(el.getAttribute("data-i")));
+    });
+    list.addEventListener("pointermove", (e) => {
+      const el = e.target.closest(".dd-opt");
+      if (el) { const i = Number(el.getAttribute("data-i")); if (i !== active) setActive(i, false); }
+    });
+    const step = (d) => {
+      let i = active;
+      for (let n = 0; n < opts.length; n++) { i = (i + d + opts.length) % opts.length; if (!opts[i].disabled) break; }
+      setActive(i, true);
+    };
+    list.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); ddClose(true); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+      else if (e.key === "Home") { e.preventDefault(); setActive(0, true); }
+      else if (e.key === "End") { e.preventDefault(); setActive(opts.length - 1, true); }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(active); }
+      else if (e.key === "Tab") { ddClose(false); }
+      else if (e.key.length === 1) {
+        const q = e.key.toLowerCase();
+        const i = opts.findIndex((o, n) => n > active && o.label.toLowerCase().startsWith(q));
+        const j = i >= 0 ? i : opts.findIndex((o) => o.label.toLowerCase().startsWith(q));
+        if (j >= 0) setActive(j, true);
+      }
+    });
+    const onOutside = (e) => { if (!list.contains(e.target) && !btn.contains(e.target)) ddClose(false); };
+    const onAway = () => ddClose(false);
+    const onScroll = (e) => { if (list.contains(e.target)) return; ddClose(false); };
+    document.addEventListener("pointerdown", onOutside, true);
+    window.addEventListener("resize", onAway);
+    window.addEventListener("scroll", onScroll, true);
+    ddOpen = { sel, btn, list, onOutside, onAway, onScroll };
+    btn.setAttribute("aria-expanded", "true");
+    btn.setAttribute("aria-controls", id);
+    try { list.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  function enhanceSelect(sel) {
+    if (!sel || sel.tagName !== "SELECT" || sel.dataset.dd === "1" || sel.multiple) return;
+    sel.dataset.dd = "1";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dd-btn" + (sel.classList.contains("pill-select") ? " is-pill" : "") + (sel.classList.contains("compact") ? " is-compact" : "");
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    sel._ddBtn = btn;
+    sel.classList.add("dd-native");
+    sel.tabIndex = -1;
+    sel.setAttribute("aria-hidden", "true");
+    sel.insertAdjacentElement("afterend", btn);
+    // Code that sets select.value = x must refresh the visible label.
+    try {
+      Object.defineProperty(sel, "value", {
+        configurable: true,
+        get() { return DD_NATIVE_VALUE.get.call(this); },
+        set(v) { DD_NATIVE_VALUE.set.call(this, v); ddPaintButton(this); },
+      });
+    } catch (e) { /* ignore */ }
+    btn.addEventListener("click", () => ddOpenList(sel));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); ddOpenList(sel); }
+    });
+    sel.addEventListener("change", () => ddPaintButton(sel));
+    try {
+      new MutationObserver(() => ddPaintButton(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "label"] });
+    } catch (e) { /* ignore */ }
+    // A label tap should open the dropdown, like it focused the native select.
+    const lab = sel.closest("label");
+    if (lab) lab.addEventListener("click", (e) => { if (e.target !== btn && !btn.contains(e.target)) { e.preventDefault(); btn.click(); } });
+    ddPaintButton(sel);
+  }
+  function enhanceAllSelects(root) {
+    (root || document).querySelectorAll("select").forEach(enhanceSelect);
+  }
+  function startDropdowns() {
+    enhanceAllSelects(document);
+    try {
+      new MutationObserver((muts) => {
+        muts.forEach((m) => m.addedNodes.forEach((n) => {
+          if (n.nodeType !== 1) return;
+          if (n.tagName === "SELECT") enhanceSelect(n);
+          else if (n.querySelectorAll) enhanceAllSelects(n);
+        }));
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) { /* ignore */ }
+  }
+
   window.MB = {
+    enhanceSelect,
     CATEGORIES, PERSONAL_EXPENSE_CATS, INCOME_CATS, CAT_COLORS, CAT_COLOR_TOKENS, CAT_ICONS, CURRENCIES, MONTHS, ICONS,
     $, escapeHtml, errorMessage, formatMoney, equalSplits,
     getSelectedMonth, setSelectedMonth, monthLabel, monthBounds, todayISO, localDayKey,
@@ -3579,4 +3796,6 @@
 
   document.addEventListener("DOMContentLoaded", () => { enhancePasswordFields(); enhanceDateFields(); bindProofLightbox(); bindInfoTips(); decorateRequiredFields(); });
   if (document.readyState !== "loading") { enhancePasswordFields(); enhanceDateFields(); bindProofLightbox(); bindInfoTips(); decorateRequiredFields(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startDropdowns);
+  else startDropdowns();
 })();
