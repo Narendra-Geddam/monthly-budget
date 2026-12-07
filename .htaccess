@@ -1,0 +1,49 @@
+# Monthly Budget static PWA on Hostinger (LiteSpeed/Apache). Equivalent of netlify _redirects + _headers.
+DirectoryIndex index.html
+Options -Indexes
+ErrorDocument 404 /index.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# /invite -> invite.html (keeps query string, like the Netlify 200 rewrite)
+RewriteRule ^invite/?$ invite.html [L]
+
+# Clean URLs: /dashboard -> dashboard.html when that file exists
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+?)/?$ $1.html [L]
+</IfModule>
+
+<IfModule mod_mime.c>
+AddType application/manifest+json .webmanifest
+AddType application/javascript .js .mjs
+</IfModule>
+
+<IfModule mod_headers.c>
+Header always set X-Frame-Options "DENY"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+# Service worker + app shell metadata must always revalidate
+<FilesMatch "^(sw\.js|version\.json|manifest\.json)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+# Pages always revalidate (cheap 304); styles and scripts may be reused for 10 minutes, then refreshed in the background.
+<FilesMatch "\.html$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
+<FilesMatch "^styles\.css$">
+  Header set Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+</FilesMatch>
+<Files "favicon.svg">
+  Header set Cache-Control "public, max-age=86400"
+</Files>
+</IfModule>
+
+# Never serve dotfiles / secrets
+<FilesMatch "^\.(?!well-known)">
+  Require all denied
+</FilesMatch>

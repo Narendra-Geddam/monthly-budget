@@ -1,0 +1,180 @@
+# Publish the same files GitHub Pages builds from main to
+# https://budget.audiobooknovels.in over FTPS.
+#
+# Safety: this never uses a clean-slate wipe. lftp mirror --delete is limited
+# by the exclude list so /api and /next (Hostinger-only, not in this repo)
+# are never uploaded or removed. If either secret or the remote path looks
+# wrong, the job aborts before transferring files.
+#
+# Secrets (repo): FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR
+# FTP_SERVER_DIR should be the budget docroot relative to the FTP login,
+# with a trailing slash, e.g. domains/audiobooknovels.in/public_html/budget/
+
+name: Deploy to Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+
+      - name: Publish site files over FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FTP_SERVER:-}" ] || [ -z "${FTP_USERNAME:-}" ] || [ -z "${FTP_PASSWORD:-}" ] || [ -z "${FTP_SERVER_DIR:-}" ]; then
+            echo "Missing FTP secrets. Need FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR."
+            exit 1
+          fi
+
+          # The checkout must not contain Hostinger-only trees; if it did,
+          # a --delete mirror could still be dangerous if excludes were wrong.
+          if [ -e api ] || [ -e next ]; then
+            echo "Refusing to deploy: api/ or next/ is present in the checkout."
+            exit 1
+          fi
+
+          REMOTE="${FTP_SERVER_DIR}"
+          REMOTE="${REMOTE#/}"
+          case "$REMOTE" in
+            */) ;;
+            *) REMOTE="${REMOTE}/" ;;
+          esac
+          # Never allow an empty or filesystem-root remote path
+          if [ -z "$REMOTE" ] || [ "$REMOTE" = "/" ]; then
+            echo "Refusing to deploy: FTP_SERVER_DIR is empty or /."
+            exit 1
+          fi
+          # The WordPress site lives at public_html/; this job must only
+          # target the budget subdirectory.
+          case "$REMOTE" in
+            *public_html/budget/|*public_html/budget) ;;
+            budget/|budget) ;;
+            ./|.)
+              echo "FTP_SERVER_DIR is the FTP login root; a later check will require version.json or dashboard.html and no wp-content."
+              ;;
+            *)
+              echo "Refusing to deploy: FTP_SERVER_DIR must be the budget docroot, not '$REMOTE'."
+              exit 1
+              ;;
+          esac
+
+          # Password is read from the environment, not the command line.
+          export LFTP_PASSWORD="$FTP_PASSWORD"
+
+          lftp -c "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ftps:initial-prot P;
+            set ssl:verify-certificate false;
+            set net:max-retries 3;
+            set net:timeout 30;
+            set dns:fatal-timeout 15;
+            open -u ${FTP_USERNAME} ftp://${FTP_SERVER};
+            cd ${REMOTE} || exit 1;
+            # Abort if this is the WordPress root or not the budget app
+            cls -1 wp-content && echo REMOTE_LOOKS_LIKE_WORDPRESS && exit 1 || true;
+            cls -1 wp-config.php && echo REMOTE_LOOKS_LIKE_WORDPRESS && exit 1 || true;
+            cls -1 version.json || cls -1 dashboard.html || (echo REMOTE_IS_NOT_BUDGET && exit 1);
+            lcd .;
+            mirror --reverse --delete --verbose \
+              --exclude '^\\.git/$' \
+              --exclude '^\\.git/' \
+              --exclude '^\\.github/$' \
+              --exclude '^\\.github/' \
+              --exclude '^supabase/$' \
+              --exclude '^supabase/' \
+              --exclude '^api/$' \
+              --exclude '^api/' \
+              --exclude '^next/$' \
+              --exclude '^next/' \
+              --exclude '^\\.gitignore$' \
+              --exclude '^README\\.md$' \
+              --exclude '^_headers$' \
+              --exclude '^_redirects$' \
+              --exclude '^\\.nojekyll$' \
+              --exclude '\\.md$' \
+              --exclude '^\\.ftp-deploy-sync-state\\.json$' \
+              ./ ./;
+            bye
+          "
+
+      - name: Confirm Pages and Hostinger serve the same build
+        run: |
+          set -euo pipefail
+          PAGES="https://narendra-geddam.github.io/monthly-budget"
+          HOST="https://budget.audiobooknovels.in"
+
+          # Pages can lag a few seconds after a push
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "$PAGES/version.json" -o /tmp/pages-version.json && break
+            sleep 5
+          done
+          curl -fsS "$HOST/version.json" -o /tmp/host-version.json
+
+          echo -n "GitHub Pages version.json: "; cat /tmp/pages-version.json; echo
+          echo -n "Hostinger version.json:    "; cat /tmp/host-version.json; echo
+          if ! cmp -s /tmp/pages-version.json /tmp/host-version.json; then
+            echo "version.json differs between GitHub Pages and Hostinger."
+            exit 1
+          fi
+
+          curl -fsS "$PAGES/sw.js" -o /tmp/pages-sw.js
+          curl -fsS "$HOST/sw.js" -o /tmp/host-sw.js
+          curl -fsS "$PAGES/index.html" -o /tmp/pages-index.html
+          curl -fsS "$HOST/index.html" -o /tmp/host-index.html
+          pages_sw=$(sha256sum /tmp/pages-sw.js | awk '{print $1}')
+          host_sw=$(sha256sum /tmp/host-sw.js | awk '{print $1}')
+          pages_idx=$(sha256sum /tmp/pages-index.html | awk '{print $1}')
+          host_idx=$(sha256sum /tmp/host-index.html | awk '{print $1}')
+          echo "sw.js     pages=$pages_sw hostinger=$host_sw"
+          echo "index.html pages=$pages_idx hostinger=$host_idx"
+          if [ "$pages_sw" != "$host_sw" ] || [ "$pages_idx" != "$host_idx" ]; then
+            echo "sw.js or index.html hash mismatch between the two sites."
+            exit 1
+          fi
+
+          # /api and /next must still be present (PHP 404 JSON is fine; a
+          # missing tree would usually be the PWA HTML 404 fallback).
+          api_ctype=$(curl -sS -o /tmp/api-out -w "%{content_type}" "$HOST/api/")
+          api_code=$(curl -sS -o /dev/null -w "%{http_code}" "$HOST/api/")
+          echo "GET /api/ -> $api_code $api_ctype"
+          if grep -qi '<html' /tmp/api-out; then
+            echo "/api/ returned HTML; the PHP tree may have been removed."
+            exit 1
+          fi
+          if ! grep -qi 'json\|php' <<<"$api_ctype" && ! grep -q '{' /tmp/api-out; then
+            echo "/api/ did not look like the existing PHP API."
+            head -c 200 /tmp/api-out; echo
+            exit 1
+          fi
+
+          next_code=$(curl -sS -o /tmp/next-out -w "%{http_code}" "$HOST/next/")
+          echo "GET /next/ -> $next_code"
+          if [ "$next_code" != "200" ]; then
+            echo "/next/ is missing or not serving as before."
+            exit 1
+          fi
+
+          # PWA shell still loads on Hostinger
+          curl -fsS "$HOST/" -o /tmp/host-root.html
+          grep -q '<html' /tmp/host-root.html
+          echo "Hostinger PWA shell loaded."
