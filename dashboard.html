@@ -33,7 +33,7 @@
   </script>
   <title>Dashboard · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=46" />
+  <link rel="manifest" href="manifest.json?v=47" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -45,7 +45,7 @@
 
     <div class="skeleton-slot" id="dash-skeleton"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div id="dash-content" class="home-v42">
-      <section class="home-balance is-settled" id="hero-status" aria-live="polite">
+      <section class="home-balance is-settled" id="hero-status" aria-live="polite" role="button" tabindex="0" aria-haspopup="dialog" aria-label="See how this adds up">
         <div class="home-balance-top">
           <p class="home-kicker">Overall, all rooms</p>
           <p class="home-net" id="home-net">&nbsp;</p>
@@ -54,6 +54,7 @@
             <a class="home-action" id="hero-settle" href="settle.html" hidden>Settle up</a>
             <a class="home-action" id="hero-remind" hidden target="_blank" rel="noopener">Remind</a>
           </div>
+          <p class="home-more" id="home-more">How this adds up<span class="home-more-chev" aria-hidden="true"></span></p>
         </div>
       </section>
       <section class="home-people" id="people-section" aria-labelledby="people-title" hidden>

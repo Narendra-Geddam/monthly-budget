@@ -42,7 +42,7 @@
   }
 
   const APP_VERSION = "46";
-  const MANIFEST_HREF = "manifest.json?v=46";
+  const MANIFEST_HREF = "manifest.json?v=47";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -988,6 +988,88 @@
 
   function myTransfers(balances, userId, expenses, splits, settlements) {
     return settleSuggestions(balances || []).filter((t) => t && t.from && t.to && (t.from.id === userId || t.to.id === userId));
+  }
+  // "How this adds up" for one room. Read-only: it reuses memberBalances + myTransfers for the final
+  // numbers (so they are exactly what Home shows) and only lists the counted bills and payments behind them.
+  // Amounts are signed from my point of view: positive = they owe me, negative = I owe them.
+  function pairBreakdown(members, expenses, splits, settlements, userId) {
+    const balances = memberBalances(members || [], expenses || [], splits || [], settlements || []);
+    const nameOf = new Map(balances.map((b) => [b.id, b.name]));
+    const transfers = myTransfers(balances, userId);
+    const expenseById = new Map((expenses || []).filter((e) => e && e.id).map((e) => [e.id, e]));
+    const unconfirmed = unconfirmedExpenseIds(expenses, splits);
+    const pair = new Map(); // "a|b" -> cents that b owes a (counted bills and confirmed payments only)
+    const bump = (a, b, c) => {
+      pair.set(a + "|" + b, (pair.get(a + "|" + b) || 0) + c);
+      pair.set(b + "|" + a, (pair.get(b + "|" + a) || 0) - c);
+    };
+    const itemsBy = new Map();
+    const addItem = (id, it) => { if (!itemsBy.has(id)) itemsBy.set(id, []); itemsBy.get(id).push(it); };
+    const notCounted = [];
+    (splits || []).forEach((s) => {
+      const exp = s && expenseById.get(s.expense_id);
+      if (!exp || !exp.paid_by || !s.user_id || s.user_id === exp.paid_by) return;
+      const cents = toCents(s.share_amount);
+      if (!(cents > 0)) return;
+      const payer = exp.paid_by;
+      if (s.status === "accepted" && !unconfirmed.has(exp.id)) {
+        bump(payer, s.user_id, cents);
+        if (payer === userId) addItem(s.user_id, { kind: "bill", date: exp.date, label: exp.description || "Bill", paidBy: userId, cents });
+        else if (s.user_id === userId) addItem(payer, { kind: "bill", date: exp.date, label: exp.description || "Bill", paidBy: payer, cents: -cents });
+      } else if (s.status === "pending" || (s.status === "accepted" && unconfirmed.has(exp.id))) {
+        if (payer !== userId && s.user_id !== userId) return;
+        const other = payer === userId ? s.user_id : payer;
+        const why = unconfirmed.has(exp.id) ? (payer === userId ? "you haven't confirmed paying yet" : "waiting for " + nameOf.get(payer) + " to confirm paying")
+          : (payer === userId ? nameOf.get(s.user_id) + " hasn't accepted yet" : "you haven't accepted yet");
+        notCounted.push({ kind: "bill", date: exp.date, label: exp.description || "Bill", person: other, why, cents: payer === userId ? cents : -cents });
+      }
+    });
+    (settlements || []).forEach((s) => {
+      if (!s || !s.from_user || !s.to_user) return;
+      const cents = toCents(s.amount);
+      if (settlementConfirmed(s)) {
+        bump(s.from_user, s.to_user, cents);
+        if (s.from_user === userId) addItem(s.to_user, { kind: "payment", date: s.date, paidBy: userId, cents });
+        else if (s.to_user === userId) addItem(s.from_user, { kind: "payment", date: s.date, paidBy: s.from_user, cents: -cents });
+      } else if (String(s.status || "").toLowerCase() === "pending" && (s.from_user === userId || s.to_user === userId)) {
+        const other = s.from_user === userId ? s.to_user : s.from_user;
+        notCounted.push({ kind: "payment", date: s.date, person: other, why: "payment not confirmed yet", cents: s.from_user === userId ? cents : -cents });
+      }
+    });
+    const finalBy = new Map();
+    transfers.forEach((t) => {
+      const c = toCents(t.amount);
+      if (t.to.id === userId) finalBy.set(t.from.id, (finalBy.get(t.from.id) || 0) + c);
+      else if (t.from.id === userId) finalBy.set(t.to.id, (finalBy.get(t.to.id) || 0) - c);
+    });
+    const ids = new Set([...itemsBy.keys(), ...finalBy.keys()]);
+    const people = [];
+    ids.forEach((id) => {
+      const items = (itemsBy.get(id) || []).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+      const direct = items.reduce((s, it) => s + it.cents, 0);
+      const final = finalBy.get(id) || 0;
+      if (Math.abs(direct) < 1 && Math.abs(final) < 1) return;
+      const adjust = final - direct;
+      const via = [];
+      if (Math.abs(adjust) >= 1) {
+        balances.forEach((b) => {
+          if (b.id === userId || b.id === id) return;
+          if (Math.abs(pair.get(userId + "|" + b.id) || 0) >= 1 || Math.abs(pair.get(id + "|" + b.id) || 0) >= 1) via.push(b.name);
+        });
+      }
+      people.push({
+        id, name: nameOf.get(id) || "Member",
+        final: fromCents(final), direct: fromCents(direct), adjust: fromCents(adjust), via,
+        items: items.map((it) => Object.assign({}, it, { amount: fromCents(it.cents) })),
+      });
+    });
+    people.sort((a, b) => Math.abs(b.final) - Math.abs(a.final) || String(a.name).localeCompare(String(b.name)));
+    const owed = people.reduce((s, p) => s + (p.final > 0 ? toCents(p.final) : 0), 0);
+    const owe = people.reduce((s, p) => s + (p.final < 0 ? -toCents(p.final) : 0), 0);
+    return {
+      people, owed: fromCents(owed), owe: fromCents(owe), net: fromCents(owed - owe),
+      notCounted: notCounted.map((n) => Object.assign({}, n, { name: nameOf.get(n.person) || "Member", amount: fromCents(n.cents) })),
+    };
   }
   function pendingSettlementFor(settlements, fromId, toId, amount) {
     const list = (settlements || []).filter((s) => s && s.status === "pending" && s.from_user === fromId && s.to_user === toId);
@@ -3474,7 +3556,7 @@
     client, uid, currentPage, configured,
     getActiveRoomId, setActiveRoomId,
     loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
-    memberBalances, unconfirmedExpenseIds, payerConfirmed, settleSuggestions, myTransfers, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
+    memberBalances, unconfirmedExpenseIds, payerConfirmed, settleSuggestions, myTransfers, pairBreakdown, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
     acceptedSplits, splitStatusLabel, splitStatusKey, splitStatusSummary, statusChip,
     friendlyDate, formatEventTime, firstName, relativeTime, formatDateIN, enhanceDateFields, daysLeftInMonth, categoryIcon, categoryAvatarHtml, categoryChip, infoTip, bindInfoTips, closeInfoTip, emptyState, openActionSheet, closeActionSheet, confirmAction, canUndoSettlement, voidSettlement, promptUndoSettlement,
     memberNetChip, balanceHeadline, remindWhatsAppHref, monthSpendSentence, expenseRowHtml, balanceFootnote, paintBalanceNote, personChip, memberRecord, avatarHue, avatarSwatch, avatarSize, avatarHtml,
