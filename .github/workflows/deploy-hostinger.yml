@@ -88,7 +88,7 @@ jobs:
             set net:max-retries 3;
             set net:timeout 30;
             set dns:fatal-timeout 15;
-            open -u ${FTP_USERNAME} ftp://${FTP_SERVER};
+            open --env-password -u ${FTP_USERNAME} ftp://${FTP_SERVER};
             cd ${REMOTE} || exit 1;
             # Abort if this is the WordPress root or not the budget app
             cls -1 wp-content && echo REMOTE_LOOKS_LIKE_WORDPRESS && exit 1 || true;
