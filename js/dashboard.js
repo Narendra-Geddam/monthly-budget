@@ -389,53 +389,70 @@
     if (!m) return "";
     return Number(m[3]) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m[2]) - 1];
   }
-  function plus(n) { return (n < 0 ? "−" : "+") + formatMoney(Math.abs(n)); }
 
-  function itemHtml(it, name) {
-    const f = MB.firstName(name);
-    const cls = it.amount >= 0 ? "is-owed" : "is-owe";
-    let title;
-    let sub;
-    if (it.kind === "payment") {
-      title = it.paidBy === MB.uid() ? "You paid " + f : f + " paid you";
-      sub = shortDate(it.date);
-    } else {
-      title = it.label;
-      const bits = [shortDate(it.date)];
-      bits.push(it.paidBy === MB.uid() ? "paid by you · " + f + "'s share" : "paid by " + f + " · your share");
-      sub = bits.filter(Boolean).join(" · ");
-    }
-    return `<li class="bd-item"><span class="bd-item-main"><span class="bd-item-title">${escapeHtml(title)}</span><span class="bd-item-sub">${escapeHtml(sub)}</span></span><span class="bd-amt ${cls}">${escapeHtml(plus(it.amount))}</span></li>`;
+  // Textbook-style column addition: amounts stacked and right-aligned, a rule, then the total.
+  const SYMBOL = () => formatMoney(0).replace(/[\d.,\s\u00a0]/g, "");
+  function numFmt(n, cents) {
+    const v = Math.abs(n);
+    try {
+      return v.toLocaleString("en-IN", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+    } catch (e) { return cents ? v.toFixed(2) : String(Math.round(v)); }
+  }
+  const hasCents = (list) => list.some((n) => Math.abs(Math.round(n * 100) % 100) > 0);
+  // One written line of the sum. sign: +1 or -1 (shown as "−" in front of the number).
+  function lineHtml(label, meta, n, cents, cls) {
+    const sign = n < 0 ? "−\u2009" : "";
+    return `<li class="bd-line${cls ? " " + cls : ""}"><span class="bd-l-label">${escapeHtml(label)}${meta ? `<span class="bd-l-meta">${escapeHtml(meta)}</span>` : ""}</span><span class="bd-l-num">${sign}${escapeHtml(numFmt(n, cents))}</span></li>`;
   }
 
+  const BD_VISIBLE = 6;
   function personHtml(p, idx, room) {
     const f = MB.firstName(p.name);
-    const owed = p.final > 0.004;
     const settled = Math.abs(p.final) < 0.005;
-    const text = settled ? "Nothing to pay " + f : (owed ? f + " owes you" : "You owe " + f);
+    // Orient every number toward the heading, so the sum reads as positive: "Amith owes you" or "You owe Prasad".
+    const dir = (p.final > 0.004 || (settled && p.direct >= 0)) ? 1 : -1;
+    const owed = dir > 0;
+    const heading = settled ? "Nothing to pay " + f : (owed ? f + " owes you" : "You owe " + f);
     const amtCls = settled ? "is-muted" : (owed ? "is-owed" : "is-owe");
-    const amt = settled ? formatMoney(0) : formatMoney(Math.abs(p.final));
+    const cents = hasCents([p.final, p.direct, p.adjust].concat(p.items.map((it) => it.amount)));
     const key = "bd-" + room.id.slice(0, 8) + "-" + idx;
-    const items = p.items.length
-      ? `<ul class="bd-items">${p.items.map((it) => itemHtml(it, p.name)).join("")}</ul>`
-      : `<p class="bd-none">No bills or payments directly between you and ${escapeHtml(f)}.</p>`;
-    let math = `<div class="bd-math">`;
-    if (p.items.length) math += `<div class="bd-math-row"><span>Between you two</span><span>${escapeHtml(Math.abs(p.direct) < 0.005 ? formatMoney(0) : plus(p.direct))}</span></div>`;
+    const lines = p.items.map((it) => {
+      const v = it.amount * dir;
+      if (it.kind === "payment") {
+        const mine = it.paidBy === MB.uid();
+        return lineHtml(mine ? "You paid " + f : f + " paid you", shortDate(it.date) ? " · " + shortDate(it.date) : "", v, cents);
+      }
+      const who = it.paidBy === MB.uid() ? "you paid" : f + " paid";
+      return lineHtml(it.label, " · " + [shortDate(it.date), who].filter(Boolean).join(" · "), v, cents);
+    });
     let note = "";
+    let tail = "";
     if (Math.abs(p.adjust) >= 0.005) {
       const via = p.via.map((n) => MB.firstName(n));
       const names = via.length ? (via.length === 1 ? via[0] : via.slice(0, -1).join(", ") + " and " + via[via.length - 1]) : "";
-      math += `<div class="bd-math-row"><span>Netted across the room</span><span>${escapeHtml(plus(p.adjust))}</span></div>`;
-      note = `<p class="bd-note">${escapeHtml(formatMoney(Math.abs(p.adjust)))} ${p.adjust < 0 ? "is taken off" : "is added"} because everyone's balances in ${escapeHtml(room.name || "this room")} are netted together${names ? " (" + escapeHtml(names) + (via.length === 1 ? " is" : " are") + " in between)" : ""}, so payments go to fewer people.</p>`;
+      tail = `<div class="bd-rule is-thin" aria-hidden="true"></div><ul class="bd-lines">${lineHtml("Bills and payments between you two", "", p.direct * dir, cents, "is-sub")}${lineHtml("Netted across the room", "", p.adjust * dir, cents, "is-adjust")}</ul>`;
+      note = `<p class="bd-note">Balances in ${escapeHtml(room.name || "this room")} are netted together${names ? " (" + escapeHtml(names) + (via.length === 1 ? " is" : " are") + " in between)" : ""}, so payments go to fewer people. That moves ${escapeHtml(formatMoney(Math.abs(p.adjust)))}.</p>`;
     }
-    math += `<div class="bd-math-row is-final"><span>${settled ? "Final" : (owed ? f + " owes you" : "You owe " + f)}</span><span class="${amtCls}">${escapeHtml(amt)}</span></div></div>`;
+    const shown = lines.slice(0, BD_VISIBLE).join("");
+    const extra = lines.slice(BD_VISIBLE);
+    const more = extra.length
+      ? `<ul class="bd-lines bd-lines-more" hidden>${extra.join("")}</ul><button type="button" class="bd-more" data-more="${extra.length}">Show ${extra.length} more</button>`
+      : "";
+    const none = p.items.length ? "" : `<p class="bd-none">No bills or payments directly between you and ${escapeHtml(f)}.</p>`;
+    const total = settled ? formatMoney(0) : formatMoney(Math.abs(p.final));
     return `<div class="bd-person">
-      <button type="button" class="bd-person-head" aria-expanded="false" aria-controls="${key}">
-        <span class="bd-person-text">${escapeHtml(text)}</span>
-        <span class="bd-amt ${amtCls}">${escapeHtml(amt)}</span>
+      <button type="button" class="bd-person-head" aria-expanded="true" aria-controls="${key}">
+        <span class="bd-person-text">${escapeHtml(heading)}</span>
+        <span class="bd-amt bd-collapsed-amt ${amtCls}">${escapeHtml(total)}</span>
         <span class="bd-chev" aria-hidden="true"></span>
       </button>
-      <div class="bd-detail" id="${key}" hidden>${items}${math}${note}</div>
+      <div class="bd-detail" id="${key}">
+        ${none}
+        <ul class="bd-lines">${shown}</ul>${more}${tail}
+        <div class="bd-rule" aria-hidden="true"></div>
+        <div class="bd-total"><span>Total</span><span class="bd-l-num ${amtCls}">${escapeHtml(total)}</span></div>
+        ${note}
+      </div>
     </div>`;
   }
 
@@ -460,10 +477,11 @@
     const sumOwe = rooms.reduce((s, r) => s + r.b.owe, 0);
     if (Math.abs(sumOwed - owed) > 0.005 || Math.abs(sumOwe - owe) > 0.005) console.warn("Breakdown does not match the card", { owed, owe, sumOwed, sumOwe });
     const netCls = net > CENT ? "is-owed" : (net < -CENT ? "is-owe" : "is-muted");
+    const topCents = hasCents([owed, owe, net]);
     let html = `<section class="bd-sum" aria-label="The total">
-      <div class="bd-sum-row"><span>You are owed</span><span class="bd-amt is-owed">${escapeHtml(formatMoney(owed))}</span></div>
-      <div class="bd-sum-row"><span>You owe</span><span class="bd-amt is-owe">− ${escapeHtml(formatMoney(owe))}</span></div>
-      <div class="bd-sum-row is-total"><span>Overall</span><span class="bd-amt ${netCls}">${escapeHtml(Math.abs(net) < CENT ? formatMoney(0) : signedMoney(net))}</span></div>
+      <ul class="bd-lines">${lineHtml("You are owed", "", owed, topCents)}${lineHtml("You owe", "", -owe, topCents)}</ul>
+      <div class="bd-rule" aria-hidden="true"></div>
+      <div class="bd-total"><span>Overall</span><span class="bd-l-num ${netCls}">${escapeHtml(Math.abs(net) < CENT ? formatMoney(0) : (net < 0 ? "−\u2009" : "") + SYMBOL() + numFmt(net, topCents))}</span></div>
       <p class="bd-small">Your own personal spending isn't included.</p>
     </section>`;
     const shown = rooms.filter((r) => r.b.people.length || r.b.notCounted.length);
@@ -501,6 +519,14 @@
         btn.setAttribute("aria-expanded", open ? "false" : "true");
         const panel = document.getElementById(btn.getAttribute("aria-controls"));
         if (panel) panel.hidden = open;
+      });
+    });
+    back.querySelectorAll(".bd-more").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const list = btn.previousElementSibling;
+        const open = !list.hidden;
+        list.hidden = open;
+        btn.textContent = open ? "Show " + btn.getAttribute("data-more") + " more" : "Show fewer";
       });
     });
     document.body.appendChild(back);

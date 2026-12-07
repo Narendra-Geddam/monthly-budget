@@ -3282,3 +3282,33 @@ body.gd-lock { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .gd-panel, .gd-scrim { transition: none; } }
 
 .split-tools { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+
+/* v49: column addition (amounts right-aligned, a rule, then the total) */
+.bd-lines { list-style: none; margin: 0; padding: 0; }
+.bd-line { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 4px 0; font-size: 0.88rem; color: var(--text); }
+.bd-l-label { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.bd-l-meta { color: var(--muted); font-weight: 500; font-size: 0.76rem; }
+.bd-l-num {
+  flex: 0 0 auto; text-align: right; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums; font-weight: 600;
+}
+.bd-line.is-adjust { color: var(--muted-2); font-style: italic; }
+.bd-rule { height: 0; border-top: 2px solid var(--text); margin: 6px 0 6px auto; width: 100%; opacity: 0.55; }
+.bd-total { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-weight: 800; font-size: 1.02rem; color: var(--text); }
+.bd-total .bd-l-num { font-weight: 800; font-size: 1.05rem; }
+.bd-total .bd-l-num.is-owed { color: var(--getback); }
+.bd-total .bd-l-num.is-owe { color: var(--owe); }
+.bd-total .bd-l-num.is-muted { color: var(--muted); }
+html[data-theme="light"] .bd-total .bd-l-num.is-owed { color: #2E8B3A; }
+.bd-more { margin: 2px 0 0; padding: 4px 0; background: none; border: 0; color: var(--muted-2); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bd-lines[hidden] { display: none; }
+.bd-person-head[aria-expanded="true"] .bd-collapsed-amt { display: none; }
+.bd-detail { padding: 0 14px 14px; }
+.bd-sum .bd-lines { padding-top: 6px; }
+.bd-sum .bd-total { padding-bottom: 2px; }
+.bd-sum .bd-line { font-size: 0.95rem; }
+.bd-note { margin: 10px 0 0; }
+.bd-rule.is-thin { border-top-width: 1px; opacity: 0.35; margin: 4px 0; }
+.bd-line.is-sub { font-weight: 700; }
+.bd-line.is-sub .bd-l-label { font-weight: 700; }
