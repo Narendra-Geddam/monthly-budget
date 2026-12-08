@@ -2,7 +2,7 @@
   const MB = window.MB;
   const { $, escapeHtml, formatMoney, equalSplits, showError, hideError, errorMessage } = MB;
   const PERSONAL_EXPENSE_CATS = (MB.PERSONAL_EXPENSE_CATS && MB.PERSONAL_EXPENSE_CATS.slice()) || (MB.CATEGORIES || []).slice();
-  const INCOME_CATS = (MB.INCOME_CATS && MB.INCOME_CATS.slice()) || ["Salary", "Freelance", "Refund", "Gift", "Interest", "Other"];
+  const INCOME_CATS = ["Salary", "Freelance", "Gift", "Refund", "Other"];
   let members = [];
   let splitMode = "all";
   let customTouched = false;
@@ -237,18 +237,64 @@
   }
 
 
-  function fillPersonalCategories() {
+  function fillPersonalCategories(opts) {
+    opts = opts || {};
     const typ = $("per-type").value;
-    const list = typ === "income" ? INCOME_CATS : PERSONAL_EXPENSE_CATS;
+    const list = (typ === "income" ? INCOME_CATS : PERSONAL_EXPENSE_CATS).slice();
     const catEl = $("exp-category");
-    if (MB.fillCategorySelect) MB.fillCategorySelect(catEl, list, catEl && catEl.value);
+    if (!catEl) return;
+    let selected = catEl.value;
+    // The category saved on the entry being edited stays available while its Type is unchanged,
+    // even if it is no longer in the list (for example an old income saved as "Groceries").
+    const saved = editing && editing.personal && editing.type === typ ? editing.category : null;
+    if (saved && !list.includes(saved)) list.push(saved);
+    if (!list.includes(selected)) selected = saved && list.includes(saved) ? saved : (list[0] || "");
+    if (MB.fillCategorySelect) MB.fillCategorySelect(catEl, list, selected || undefined);
     else catEl.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    if (MB.bindCategoryPicker) MB.bindCategoryPicker(catEl);
+    if (selected) catEl.value = selected;
+    if (MB.syncCategoryPicker) MB.syncCategoryPicker(catEl);
+  }
+
+  // Personal tab wording and fields follow Type: "Add income" / "Save income" for Income.
+  // The Room tab and the Personal > Expense form stay exactly as they were.
+  function peekRoomMetaSafe() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("monthly-budget-active-room-meta") || "null");
+      const active = MB.getActiveRoomId && MB.getActiveRoomId();
+      if (!raw || !raw.id || (active && raw.id !== active)) return null;
+      return raw;
+    } catch (e) { return null; }
+  }
+  function currentRoomName() {
+    try {
+      const m = peekRoomMetaSafe();
+      const el = document.getElementById("room-name");
+      const n = (m && m.name) || (el && el.textContent) || "";
+      return n === "Monthly Budget" ? "" : n;
+    } catch (e) { return ""; }
+  }
+  function isIncome() { return kind === "personal" && $("per-type") && $("per-type").value === "income"; }
+  function paintTypeWording() {
+    const income = isIncome();
+    const word = income ? "income" : "expense";
+    const roomName = currentRoomName();
+    const base = kind === "personal" ? "Personal " + word : "Room expense";
+    const title = (editing ? "Edit " : "") + base + (kind === "room" && roomName ? " · " + roomName : "");
+    const h1 = $("add-page-title");
+    if (h1) h1.textContent = title;
+    document.title = title + " · Monthly Budget";
+    const save = $("exp-save");
+    if (save) save.textContent = "Save " + word;
+    const receipt = $("receipt-actions");
+    const hint = $("receipt-hint");
+    if (receipt) receipt.hidden = income;
+    if (hint) hint.hidden = income;
+    const desc = $("exp-desc");
+    if (desc) desc.placeholder = income ? "e.g. December salary" : "e.g. June rent, Saturday dinner";
   }
 
   function setKind(next, ctx) {
     kind = next;
-    document.querySelectorAll("#kind-toggle [data-kind]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-kind") === next));
     $("personal-fields").hidden = next !== "personal";
     $("room-fields").hidden = next !== "room";
     const paid = $("exp-paid-by");
@@ -262,6 +308,7 @@
     }
     if (MB.decorateRequiredFields) MB.decorateRequiredFields($("expense-form"));
     if (typeof validateExpense === "function") validateExpense(false);
+    paintTypeWording();
   }
 
   function collectExpenseErrors() {
@@ -440,7 +487,7 @@
 
   async function removeExpense() {
     if (!editing) return;
-    if (!confirm("Delete this expense? This cannot be undone.")) return;
+    if (!confirm("Delete this " + (isIncome() ? "income" : "expense") + "? This cannot be undone.")) return;
     if (editing.personal) {
       const { error } = await MB.client().from("transactions").delete().eq("id", editing.id);
       if (error) return showError("form-error", errorMessage(error));
@@ -890,7 +937,10 @@
           setKind(btn.getAttribute("data-kind"), ctxNow);
         });
       });
-      $("per-type").addEventListener("change", fillPersonalCategories);
+      $("per-type").addEventListener("change", () => {
+        fillPersonalCategories();
+        paintTypeWording();
+      });
     }
 
     if (!ctx.room) {
@@ -898,7 +948,7 @@
       noRoomShown = true;
       $("no-room").hidden = false;
       setKind("personal", ctx);
-      $("kind-toggle").querySelector('[data-kind="room"]').disabled = true;
+      { const t = $("kind-toggle"); if (t) t.querySelector('[data-kind="room"]').disabled = true; }
       $("exp-date").value = MB.todayISO();
       bindSubmitOnce();
       return;
@@ -906,7 +956,7 @@
     built = true;
     if (noRoomShown) {
       $("no-room").hidden = true;
-      $("kind-toggle").querySelector('[data-kind="room"]').disabled = false;
+      { const t = $("kind-toggle"); if (t) t.querySelector('[data-kind="room"]').disabled = false; }
     }
     setKind(initialKind, ctx);
     isManager = !!ctx.isAdmin;
@@ -942,7 +992,7 @@
       if (MB.syncCategoryPicker) MB.syncCategoryPicker($("exp-category"));
       $("exp-date").value = row.date;
       $("exp-delete").hidden = false;
-      $("kind-toggle").querySelector('[data-kind="room"]').disabled = true;
+      { const t = $("kind-toggle"); if (t) t.querySelector('[data-kind="room"]').disabled = true; }
     } else if (id) {
       const { data: exp, error } = await MB.client().from("room_expenses").select("*").eq("id", id).maybeSingle();
       if (error || !exp) return showError("form-error", "Expense not found.");
@@ -962,7 +1012,7 @@
       else if (evenly) { splitMode = "selected"; initialSelected = involved; }
       else splitMode = "custom";
       paintModeButtons();
-      document.querySelector('#kind-toggle [data-kind="personal"]').disabled = true;
+      { const t = document.querySelector('#kind-toggle [data-kind="personal"]'); if (t) t.disabled = true; }
       const canEdit = exp.created_by === ctx.uid || ctx.isAdmin;
       $("exp-delete").hidden = !canEdit;
       if (!canEdit) {
@@ -1014,6 +1064,7 @@
       validateExpense(false);
     }
     paintTxDetail();
+    paintTypeWording();
     await setupExtras(ctx);
   }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));

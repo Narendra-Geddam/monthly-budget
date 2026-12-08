@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "50";
-  const MANIFEST_HREF = "manifest.json?v=50";
+  const APP_VERSION = "51";
+  const MANIFEST_HREF = "manifest.json?v=51";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
