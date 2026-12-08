@@ -3312,3 +3312,25 @@ html[data-theme="light"] .bd-total .bd-l-num.is-owed { color: #2E8B3A; }
 .bd-rule.is-thin { border-top-width: 1px; opacity: 0.35; margin: 4px 0; }
 .bd-line.is-sub { font-weight: 700; }
 .bd-line.is-sub .bd-l-label { font-weight: 700; }
+
+/* v52 visual QA fixes */
+/* an empty state inside a card: no second box */
+.card .empty-state.card { border: 0; background: transparent; box-shadow: none; padding: 20px 8px 8px; margin-bottom: 0; }
+.kpi-grid > .empty-state { grid-column: 1 / -1; }
+/* the floating + steps aside when the empty state already has an add button */
+body:has(.empty-state [data-add-cta]) .fab-root,
+body:has(.empty-state [data-add-cta]) #fab-scrim { display: none !important; }
+/* login: Forgot password is a normal link */
+.forgot-link { color: var(--link, var(--accent)); text-decoration: none; font-weight: 600; }
+/* spacing under hints */
+.pw-hint { margin-bottom: 12px; }
+#receipt-hint { margin: 6px 0 12px; }
+/* hidden previews stay hidden until they have an image */
+.receipt-thumb[hidden], .receipt-thumb:not([src]), .receipt-thumb[src=""] { display: none !important; }
+/* profile: unread count is a small pill, not a dot with text */
+.profile-row .unread-dot:not([hidden]) {
+  width: auto; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 8px;
+  border-radius: 999px; font-size: 0.7rem; font-weight: 800; line-height: 18px; text-align: center;
+  color: #fff; background: var(--danger); vertical-align: middle;
+}
+.analytics-shell .empty-state.card { border: 0; background: transparent; box-shadow: none; }

@@ -82,7 +82,6 @@
             ${MB.avatarHtml ? MB.avatarHtml(other, "md") : MB.personChip(other, members, "md")}
             <div class="suggest-copy">
               <div class="suggest-name">${escapeHtml(otherName)}</div>
-              <div class="suggest-role">${escapeHtml(role)}</div>
             </div>
           </div>
           <p class="transfer-amt">${escapeHtml(formatMoney(t.amount))}</p>

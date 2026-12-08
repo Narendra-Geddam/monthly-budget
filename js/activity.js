@@ -339,9 +339,13 @@
   }
 
   function media(row) {
+    const mine = row.actor_id && row.actor_id === MB.uid();
+    const headerAvatar = mine ? document.querySelector(".top-avatar") : null;
     const person = {
       id: row.actor_id,
-      display_name: actorName(row),
+      display_name: mine
+        ? (row.actor_name || (people.get(row.actor_id) && people.get(row.actor_id).display_name) || (headerAvatar && (headerAvatar.textContent || "").trim()) || "You")
+        : actorName(row),
       avatar_url: row.actor_avatar || (row.actor_id && people.get(row.actor_id) && people.get(row.actor_id).avatar_url),
     };
     const type = typeOf(row);

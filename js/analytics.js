@@ -108,7 +108,7 @@
     makeChart("chart-mom", {
       type: "bar",
       data: {
-        labels: keys.map((k) => MB.monthLabel(k).replace(" 20", " '")),
+        labels: keys.map((k) => shortMonth(k)),
         datasets: [{ label: "Spending", data: values, backgroundColor: colors, borderRadius: 6, maxBarThickness: 36 }],
       },
       options: {
@@ -131,7 +131,7 @@
     makeChart("chart-vs-budget", {
       type: "bar",
       data: {
-        labels: keys.map((k) => MB.monthLabel(k).replace(" 20", " '")),
+        labels: keys.map((k) => shortMonth(k)),
         datasets: [
           { type: "bar", label: "Spending", data: values, backgroundColor: "#388bfd", borderRadius: 6, maxBarThickness: 32 },
           { type: "line", label: "Budget", data: keys.map(() => budget || null), borderColor: "#e3b341", borderDash: [6, 4], pointRadius: 0, borderWidth: 2 },
@@ -163,7 +163,7 @@
     }));
     makeChart("chart-stack", {
       type: "bar",
-      data: { labels: keys.map((k) => MB.monthLabel(k).replace(" 20", " '")), datasets },
+      data: { labels: keys.map((k) => shortMonth(k)), datasets },
       options: { plugins: { legend }, scales: { x: { ...axis, stacked: true }, y: { ...axis, stacked: true, beginAtZero: true } }, maintainAspectRatio: false },
     });
   }
@@ -215,13 +215,17 @@
     });
   }
 
+  function shortMonth(k) { return MB.monthLabel(k).replace(/^(\w{3})\w*\s20/, "$1 '"); }
+
   async function render(ctx, mode, range) {
     const state = await loadState(ctx, mode, range);
     if (state.noRoom && mode === "room") {
-      $("kpi-grid").innerHTML = `<article class="kpi-tile"><p class="label">Room</p><p class="value">Join a room to see shared analytics, or switch to Personal.</p></article>`;
+      $("kpi-grid").innerHTML = MB.emptyState({ art: "images/illu-people.webp", title: "No room yet", text: "Join or create a room to see shared analytics, or switch to Personal.", href: "dashboard.html", cta: "Go to Home" });
+      document.querySelectorAll("#analytics-root .panel-grid, #analytics-root > .panel").forEach((el) => { el.hidden = true; });
       ["chart-mom","chart-vs-budget","chart-donut","chart-stack","chart-members","chart-daily"].forEach(destroy);
       return;
     }
+    document.querySelectorAll("#analytics-root .panel-grid, #analytics-root > .panel").forEach((el) => { el.hidden = false; });
     const values = totalsByMonth(state.keys, state.expenses);
     renderKpis(state.keys, values, state.expenses, state.selected);
     await MB.loadChartJs();

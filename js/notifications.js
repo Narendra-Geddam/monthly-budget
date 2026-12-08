@@ -310,7 +310,7 @@
     if (view.state) {
       subHtml = `<p class="notif-state">${escapeHtml(view.sub)}</p>` + (timeHtml ? `<div class="item-sub notif-when">${timeHtml}</div>` : "");
     } else if (view.sub && timeHtml) {
-      subHtml = `<div class="item-sub">${escapeHtml(view.sub)} · ${timeHtml}</div>`;
+      subHtml = `<div class="item-sub">${escapeHtml(view.sub)}</div><div class="item-sub notif-when">${timeHtml}</div>`;
     } else if (view.sub) {
       subHtml = `<div class="item-sub">${escapeHtml(view.sub)}</div>`;
     } else if (timeHtml) {

@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "51";
-  const MANIFEST_HREF = "manifest.json?v=51";
+  const APP_VERSION = "52";
+  const MANIFEST_HREF = "manifest.json?v=52";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1346,7 +1346,7 @@
   function emptyState(opts) {
     const o = opts || {};
     const art = o.art ? `<img class="empty-art" src="${escapeHtml(withBase(o.art))}" width="200" height="200" alt="" />` : "";
-    const cta = o.href && o.cta ? `<a class="primary-btn" href="${escapeHtml(o.href)}">${escapeHtml(o.cta)}</a>` : "";
+    const cta = o.href && o.cta ? `<a class="primary-btn"${/add-expense/.test(o.href) ? " data-add-cta" : ""} href="${escapeHtml(o.href)}">${escapeHtml(o.cta)}</a>` : "";
     const secondary = o.secondaryHref && o.secondaryCta ? `<a class="secondary-btn" href="${escapeHtml(o.secondaryHref)}">${escapeHtml(o.secondaryCta)}</a>` : "";
     const actions = (cta || secondary) ? `<div class="btn-row">${cta}${secondary}</div>` : "";
     return `<div class="empty-state card is-outline">
@@ -1762,7 +1762,7 @@
     const kicker = $("group-switch-kicker");
     const btn = $("group-switch");
     const meta = roomTypeMeta(room && room.type);
-    if (nameEl) nameEl.textContent = room ? room.name : "Monthly Budget";
+    if (nameEl) nameEl.textContent = room ? room.name : "Budget";
     if (emojiEl) {
       emojiEl.textContent = room ? meta.emoji : "";
       emojiEl.hidden = !room;

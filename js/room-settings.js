@@ -57,6 +57,7 @@
     const ctx = await MB.bootApp({ title: "Room settings", month: true });
     if (!ctx) return;
     if (!ctx.room || !ctx.isAdmin) {
+      if (!ctx.room) $("no-access-text").innerHTML = 'Join or create a room first. <a href="dashboard.html">Go to Home</a>';
       $("no-access").hidden = false;
       return;
     }
