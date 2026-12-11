@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="Private income and expenses, only you can see them." />
+  <meta name="description" content="Your private income and expenses, plus your share of room bills." />
   <meta name="theme-color" content="#F4F4F2" />
   <meta name="color-scheme" content="light" />
   <style>
@@ -33,7 +33,7 @@
   </script>
   <title>Personal · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=53" />
+  <link rel="manifest" href="manifest.json?v=54" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -50,7 +50,7 @@
           <div>
             <p class="brand-kicker">Private to you</p>
             <h2>Personal budget</h2>
-            <p class="card-sub">Income and expenses here are never shared with roommates.</p>
+            <p class="card-sub">Your own entries stay private. Your share of room bills is added here too.</p>
           </div>
           <a href="analytics.html?mode=personal">Analytics</a>
         </header>
@@ -59,6 +59,7 @@
           <article class="stat is-spent"><p class="label">Spent</p><p class="value" id="stat-spent">₹0.00</p></article>
           <article class="stat" id="stat-net-card" hidden><p class="label">Left</p><p class="value" id="stat-left">₹0.00</p></article>
         </section>
+        <p class="card-sub" id="share-note" style="margin-top:12px" hidden></p>
         <p class="card-sub" id="budget-label" style="margin-top:16px"></p>
         <div class="budget-bar" id="budget-bar" hidden><span id="budget-fill"></span></div>
         <a class="primary-btn btn-block" href="add-expense.html?mode=personal" style="margin-top:16px">

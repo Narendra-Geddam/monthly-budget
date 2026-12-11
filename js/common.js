@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "53";
-  const MANIFEST_HREF = "manifest.json?v=53";
+  const APP_VERSION = "54";
+  const MANIFEST_HREF = "manifest.json?v=54";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -2585,6 +2585,75 @@
     return data || [];
   }
 
+  // v54: your share of room bills, shown in Personal. Read live from room_expenses + expense_splits
+  // (never copied into transactions), so edits and deletes show up on their own.
+  // Counted uses the exact rule the balance math uses (memberBalances): the share is accepted and the
+  // payer has confirmed the bill. Pending shares, or accepted ones on a bill the payer hasn't confirmed,
+  // are "waiting" and are not counted. Declined or zero shares are left out. Settlements never appear.
+  function personalCategoryFor(name) {
+    const n = String(name || "").trim();
+    if (!n) return "Other";
+    const lower = n.toLowerCase();
+    const hit = PERSONAL_EXPENSE_CATS.find((c) => c.toLowerCase() === lower);
+    return hit || n;
+  }
+  function roomShareRows(expenses, splits, userId, rooms) {
+    const me = userId || uid();
+    const roomName = new Map((rooms || []).filter((r) => r && r.id).map((r) => [r.id, r.name || "Room"]));
+    const unconfirmed = unconfirmedExpenseIds(expenses, splits);
+    const mine = new Map();
+    (splits || []).forEach((s) => { if (s && s.user_id === me) mine.set(s.expense_id, s); });
+    const out = [];
+    (expenses || []).forEach((e) => {
+      if (!e || !e.id) return;
+      const s = mine.get(e.id);
+      if (!s) return; // payer outside the split: nothing of theirs to show
+      const cents = toCents(s.share_amount);
+      if (cents <= 0) return;
+      const st = String(s.status || "pending");
+      if (st !== "accepted" && st !== "pending") return;
+      const counted = st === "accepted" && !unconfirmed.has(e.id);
+      // Whose OK is missing: mine (my share is pending, or I'm the payer and haven't confirmed), or the payer's.
+      const needsMe = !counted && (st === "pending");
+      out.push({
+        id: "share-" + e.id,
+        expense_id: e.id,
+        room_id: e.room_id,
+        room_name: roomName.get(e.room_id) || "a room",
+        description: e.description || "Room bill",
+        room_category: e.category || "",
+        category: personalCategoryFor(e.category),
+        date: e.date,
+        created_at: e.created_at,
+        amount: fromCents(cents),
+        total: Number(e.amount) || 0,
+        paid_by: e.paid_by,
+        counted,
+        waiting: !counted,
+        needsMe,
+        type: "expense",
+        roomShare: true,
+      });
+    });
+    return out;
+  }
+  // Two queries for any date range: the bills in every room I'm in, then all their splits
+  // (all of them, because whether the payer confirmed decides if my share counts).
+  async function loadRoomSharesRange(rooms, start, end) {
+    const ids = (rooms || []).filter((r) => r && r.id).map((r) => r.id);
+    if (!ids.length) return [];
+    const { data: expenses, error } = await client().from("room_expenses")
+      .select("id, room_id, paid_by, created_by, amount, description, category, date, created_at")
+      .in("room_id", ids).gte("date", start).lte("date", end).order("date", { ascending: false });
+    if (error) throw error;
+    if (!expenses || !expenses.length) return [];
+    const { data: splits, error: sErr } = await client().from("expense_splits")
+      .select("expense_id, user_id, share_amount, status")
+      .in("expense_id", expenses.map((e) => e.id));
+    if (sErr) throw sErr;
+    return roomShareRows(expenses, splits || [], uid(), rooms);
+  }
+
   async function loadRoomCategoryBudgets(roomId) {
     const { data, error } = await client().from("room_category_budgets").select("category, limit_amount").eq("room_id", roomId);
     if (error) throw error;
@@ -3783,7 +3852,7 @@
     decorateRequiredFields, setFieldError, clearFormErrors, applyFormErrors, bindFormValidation,
     isAdmin, isOwner, roleLabel, roomCategories, pickerCategories, loadUnreadCount, setNotifBadge,
     withoutAdminLabel, fillCategorySelect, bindCategoryPicker, syncCategoryPicker, openCategoryPicker,
-    colorForCategory, monthKeysBack, shiftMonth, loadRoomExpensesRange, loadPersonalRange,
+    colorForCategory, monthKeysBack, shiftMonth, loadRoomExpensesRange, loadPersonalRange, roomShareRows, loadRoomSharesRange, personalCategoryFor,
     loadRoomCategoryBudgets, maybeBrowserNotify, requestBrowserNotify,
     isIosDevice, isStandaloneApp, pushStatus, subscribePush, unsubscribePush, sendTestPush, getPushSubscription, ensurePushSubscription,
     invitePageUrl, inviteShareText, whatsappShareHref, copyInviteMessage, shareInvite, safeNextPath,

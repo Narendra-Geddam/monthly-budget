@@ -44,8 +44,12 @@
     const { start: mStart, end: mEnd } = MB.monthBounds(selected);
 
     if (mode === "personal") {
-      const rows = await MB.loadPersonalRange(start, end);
-      const expenses = rows.filter((r) => r.type === "expense");
+      const [rows, shares] = await Promise.all([
+        MB.loadPersonalRange(start, end),
+        MB.loadRoomSharesRange(ctx.rooms || [], start, end).catch((err) => { console.warn(err); return []; }),
+      ]);
+      // Counted room shares are part of personal spending (same rule as the Personal tab).
+      const expenses = rows.filter((r) => r.type === "expense").concat(shares.filter((s) => s.counted));
       const { data: profile } = await MB.client().from("profiles").select("personal_budget_limit").eq("id", ctx.uid).maybeSingle();
       const budget = profile && profile.personal_budget_limit != null ? Number(profile.personal_budget_limit) : 0;
       return { keys, selected, expenses, budget, members: null, mStart, mEnd };

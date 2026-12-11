@@ -3334,3 +3334,12 @@ body:has(.empty-state [data-add-cta]) #fab-scrim { display: none !important; }
   color: #fff; background: var(--danger); vertical-align: middle;
 }
 .analytics-shell .empty-state.card { border: 0; background: transparent; box-shadow: none; }
+
+/* v54: room shares in Personal */
+.room-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.is-room-share .item-sub + .item-sub { margin-top: 2px; }
+.is-room-share .status-pill { vertical-align: 1px; }
+.item-amt.is-waiting { color: var(--muted); font-weight: 650; }
+.is-room-share.is-waiting .item-title { color: color-mix(in srgb, var(--text) 82%, transparent); }
+.is-room-share .share-wait { white-space: normal; overflow: visible; text-overflow: clip; margin-top: 4px; }
+.share-wait .status-pill { margin-left: 0; }

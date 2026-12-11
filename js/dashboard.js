@@ -659,7 +659,17 @@
       return p ? roomStats(r, p.members, p.data, uid, month, p.waiting) : roomStats(r, [], null, uid, month, 0);
     });
     paintHero(all.filter((x) => x.loaded));
-    paintRooms(all, payload.personal || { count: 0, total: 0 });
+    // v54: Personal "Spent this month" also includes my counted share of room bills (same rule as the Personal tab).
+    const own = payload.personal || { count: 0, total: 0 };
+    let shareCount = 0;
+    let shareCents = 0;
+    rooms.forEach((r) => {
+      const p = payload.rooms[r.id];
+      if (!p || !p.data) return;
+      const ex = (p.data.expenses || []).filter((e) => MB.inMonth(e, month));
+      MB.roomShareRows(ex, p.data.splits || [], uid, rooms).filter((x) => x.counted).forEach((x) => { shareCount += 1; shareCents += Math.round(x.amount * 100); });
+    });
+    paintRooms(all, { count: own.count + shareCount, total: Math.round(Number(own.total || 0) * 100 + shareCents) / 100 });
     const withWaiting = rooms.filter((r) => payload.rooms[r.id] && payload.rooms[r.id].waiting > 0);
     const count = withWaiting.reduce((n, r) => n + payload.rooms[r.id].waiting, 0);
     paintWaiting({ count, roomId: withWaiting.length === 1 ? withWaiting[0].id : null });

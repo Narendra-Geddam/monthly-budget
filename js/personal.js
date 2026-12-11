@@ -16,11 +16,29 @@
     if (nameEl) nameEl.textContent = "Personal";
 
     const { start, end } = MB.monthBounds(ctx.month);
-    const rows = await MB.loadPersonalRange(start, end);
-    const income = rows.filter((r) => r.type === "income").reduce((s, r) => s + Number(r.amount), 0);
-    const spent = rows.filter((r) => r.type === "expense").reduce((s, r) => s + Number(r.amount), 0);
+    const rooms = (ctx.rooms && ctx.rooms.length) ? ctx.rooms : await MB.loadRooms().catch(() => []);
+    // Private entries + my share of room bills (read live, never copied). Two extra queries per month.
+    const [rows, shares] = await Promise.all([
+      MB.loadPersonalRange(start, end),
+      MB.loadRoomSharesRange(rooms, start, end).catch((err) => { console.warn(err); return []; }),
+    ]);
+    const counted = shares.filter((s) => s.counted);
+    const waiting = shares.filter((s) => s.waiting);
+    const cents = (n) => Math.round(Number(n) * 100);
+    const income = rows.filter((r) => r.type === "income").reduce((s, r) => s + cents(r.amount), 0) / 100;
+    const ownSpent = rows.filter((r) => r.type === "expense").reduce((s, r) => s + cents(r.amount), 0);
+    const shareSpent = counted.reduce((s, r) => s + cents(r.amount), 0);
+    const spent = (ownSpent + shareSpent) / 100;
     const byCat = {};
-    rows.filter((r) => r.type === "expense").forEach((r) => { byCat[r.category] = (byCat[r.category] || 0) + Number(r.amount); });
+    rows.filter((r) => r.type === "expense").concat(counted).forEach((r) => { byCat[r.category] = (byCat[r.category] || 0) + Number(r.amount); });
+    const shareNote = $("share-note");
+    if (shareNote) {
+      const bits = [];
+      if (counted.length) bits.push("Includes " + formatMoney(shareSpent / 100) + " from your share of room bills.");
+      if (waiting.length) bits.push(formatMoney(waiting.reduce((s, r) => s + cents(r.amount), 0) / 100) + " more is waiting and isn't counted yet.");
+      shareNote.textContent = bits.join(" ");
+      shareNote.hidden = !bits.length;
+    }
 
     $("stat-income").textContent = formatMoney(income);
     $("stat-spent").textContent = formatMoney(spent);
@@ -161,20 +179,53 @@
       showRead();
     });
 
-    $("tx-list").innerHTML = rows.length ? rows.map((r) => {
+    const avatarOf = (cat) => (MB.categoryAvatarHtml || function (name) { return `<span class="cat-avatar" aria-hidden="true">${MB.categoryIcon(name)}</span>`; })(cat, "md");
+    function ownRowHtml(r) {
       const typeBit = r.type === "income" ? " · income" : "";
-      const avatar = (MB.categoryAvatarHtml || function (name) { return `<span class="cat-avatar" aria-hidden="true">${MB.categoryIcon(name)}</span>`; })(r.category, "md");
       const chip = MB.categoryChip(r.category, { plain: true });
       return `
       <a class="list-item expense-row" href="add-expense.html?mode=personal&id=${escapeHtml(r.id)}">
-        ${avatar}
+        ${avatarOf(r.category)}
         <div class="expense-copy">
           <div class="item-title">${escapeHtml(r.note || r.category)}</div>
           <div class="item-sub">${chip} · ${escapeHtml(MB.friendlyDate(r.date))}${typeBit}</div>
         </div>
         <div class="item-amt ${r.type === "income" ? "pos" : "neg"}">${r.type === "income" ? "+" : "−"}${escapeHtml(formatMoney(r.amount))}</div>
       </a>`;
-    }).join("") : MB.emptyState({ art: "images/illu-piggy.webp", title: "Your money, just for you", text: "Add a private expense or income — roommates will never see these.", href: "add-expense.html?mode=personal", cta: "Add a personal entry" });
+    }
+    // Read-only: tapping opens the room bill, or Share requests when it needs my OK.
+    function shareRowHtml(s) {
+      const chip = MB.categoryChip(s.category, { plain: true });
+      const href = s.needsMe ? "requests.html" : "activity.html#/activity/expense/" + encodeURIComponent(s.expense_id);
+      const shareLine = "Your share " + formatMoney(s.amount) + " of " + formatMoney(s.total);
+      const waitBit = s.waiting
+        ? `<div class="item-sub share-wait"><span class="status-pill is-waiting">${escapeHtml(formatMoney(s.amount))} · ${s.needsMe ? "waiting for your OK" : "waiting for the payer to confirm"}</span></div>`
+        : "";
+      return `
+      <a class="list-item expense-row is-room-share${s.waiting ? " is-waiting" : ""}" href="${escapeHtml(href)}" data-room-id="${escapeHtml(s.room_id || "")}">
+        ${avatarOf(s.category)}
+        <div class="expense-copy">
+          <div class="item-title">${escapeHtml(s.description)}</div>
+          <div class="item-sub">${escapeHtml(shareLine)}</div>
+          ${waitBit}
+          <div class="item-sub">${chip} · ${escapeHtml(MB.friendlyDate(s.date))} · <span class="room-tag">from ${escapeHtml(s.room_name)}</span></div>
+        </div>
+        <div class="item-amt ${s.waiting ? "is-waiting" : "neg"}">${s.waiting ? "" : "−"}${escapeHtml(formatMoney(s.amount))}</div>
+      </a>`;
+    }
+    const listRows = rows.map((r) => ({ r, own: true })).concat(shares.map((r) => ({ r, own: false })));
+    listRows.sort((a, b) => String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.created_at || "").localeCompare(String(a.r.created_at || "")));
+    const list = $("tx-list");
+    list.innerHTML = listRows.length
+      ? listRows.map((x) => (x.own ? ownRowHtml(x.r) : shareRowHtml(x.r))).join("")
+      : MB.emptyState({ art: "images/illu-piggy.webp", title: "Your money, just for you", text: "Add a private expense or income. Only you can see these. Your share of room bills shows up here on its own.", href: "add-expense.html?mode=personal", cta: "Add a personal entry" });
+    list.querySelectorAll(".is-room-share[data-room-id]").forEach((a) => {
+      a.addEventListener("click", () => {
+        const id = a.getAttribute("data-room-id");
+        // Open the bill (or its Share requests) inside its own room.
+        if (id && id !== MB.getActiveRoomId()) MB.setActiveRoomId(id);
+      });
+    });
   }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));
 })();
