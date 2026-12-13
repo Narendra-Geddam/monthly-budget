@@ -1,0 +1,12 @@
+{
+  "function": "send-push",
+  "project": "kjnzcetsidsvnrtybicl",
+  "version": 4,
+  "status": "ACTIVE",
+  "verify_jwt": false,
+  "entrypoint_path": "/tmp/user_fn_kjnzcetsidsvnrtybicl_9d195dff-869d-4910-90f9-e9127665cdd8_4/source/supabase/functions/send-push/index.ts",
+  "deployed_file_name": "send-push/index.ts",
+  "updated_at_utc": "2026-12-05T16:45:02.426Z",
+  "ezbr_sha256": "952f1baf3a2b848ac0768be8f4c78e55a2775731e558eb01b40b34543ae63762",
+  "saved_at": "2026-12-13 IST"
+}
