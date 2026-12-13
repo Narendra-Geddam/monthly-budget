@@ -4023,3 +4023,41 @@ html[data-theme="light"] .sheet-row .sheet-icon.is-mint { background: color-mix(
 .more-profile-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .more-profile-name { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more-profile-sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v59: compact analytics filters */
+.analytics-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  margin: -4px 0 -2px;
+}
+.analytics-filters .segmented {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  height: 40px;
+  padding: 3px;
+  box-sizing: border-box;
+}
+.analytics-filters .seg-btn {
+  min-height: 0;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  line-height: 1;
+}
+.analytics-filters .range-toggle .seg-btn { padding: 0 11px; min-width: 40px; }
+.analytics-privacy {
+  margin: -2px 2px 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.analytics-privacy[hidden] { display: none; }
+@media (max-width: 340px) {
+  .analytics-filters { flex-wrap: wrap; }
+  .analytics-filters .segmented { flex: 1 1 100%; }
+  .analytics-filters .seg-btn { flex: 1 1 0; }
+}

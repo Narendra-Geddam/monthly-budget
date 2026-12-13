@@ -261,6 +261,8 @@
     const syncToggles = () => {
       document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-mode") === mode));
       document.querySelectorAll("[data-range]").forEach((b) => b.classList.toggle("is-active", Number(b.getAttribute("data-range")) === range));
+      const privacy = document.getElementById("analytics-privacy");
+      if (privacy) privacy.hidden = mode !== "personal";
     };
     syncToggles();
     document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", async () => {

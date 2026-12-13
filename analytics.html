@@ -48,25 +48,18 @@
   <header id="topbar" class="topbar"></header>
   <main class="page" id="main">
     <div class="stack">
-      <section class="card is-outline">
-        <header class="card-head">
-          <div>
-            <h2>Analytics</h2>
-            <p class="card-sub">Compare months, categories, and budget pace. Personal mode uses only your private entries — roommates never see them.</p>
-          </div>
-        </header>
-        <div class="analytics-toolbar">
-          <div class="segmented mode-toggle" role="group" aria-label="Data source">
-            <button type="button" class="seg-btn is-active" data-mode="room">Room</button>
-            <button type="button" class="seg-btn" data-mode="personal">Personal</button>
-          </div>
-          <div class="segmented range-toggle" role="group" aria-label="Range">
-            <button type="button" class="seg-btn" data-range="3">3 months</button>
-            <button type="button" class="seg-btn is-active" data-range="6">6 months</button>
-            <button type="button" class="seg-btn" data-range="12">12 months</button>
-          </div>
+      <div class="analytics-filters" role="group" aria-label="Analytics filters">
+        <div class="segmented mode-toggle" role="group" aria-label="Data source">
+          <button type="button" class="seg-btn is-active" data-mode="room">Room</button>
+          <button type="button" class="seg-btn" data-mode="personal">Personal</button>
         </div>
-      </section>
+        <div class="segmented range-toggle" role="group" aria-label="Range">
+          <button type="button" class="seg-btn" data-range="3" aria-label="3 months">3M</button>
+          <button type="button" class="seg-btn is-active" data-range="6" aria-label="6 months">6M</button>
+          <button type="button" class="seg-btn" data-range="12" aria-label="12 months">12M</button>
+        </div>
+      </div>
+      <p class="analytics-privacy" id="analytics-privacy" hidden>Personal mode shows only your private entries. Roommates never see them.</p>
       <div class="analytics-shell" id="analytics-root">
         <div class="kpi-grid" id="kpi-grid"></div>
         <div class="panel-grid two">
