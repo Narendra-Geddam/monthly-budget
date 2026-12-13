@@ -8,6 +8,25 @@
   function money(amount) {
     return MB.formatMoney(amount);
   }
+  const IST = "Asia/Kolkata";
+  function istKey(iso) {
+    const d = iso instanceof Date ? iso : new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    if (MB.dayKeyInZone) return MB.dayKeyInZone(d, IST);
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: IST, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); } catch (e) { return ""; }
+  }
+  function istClock(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    try {
+      return new Intl.DateTimeFormat("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit", hour12: true }).format(d).toLowerCase().replace(/\s+/g, " ");
+    } catch (e) { return clockLabel(iso); }
+  }
+  function istYesterdayKey() {
+    const today = istKey(new Date());
+    const noon = new Date(today + "T12:00:00+05:30");
+    return istKey(new Date(noon.getTime() - 86400000));
+  }
   function clockLabel(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
@@ -18,6 +37,15 @@
     return h + ":" + m + " " + ampm;
   }
   function timeLabel(iso) {
+    if (!iso) return "";
+    const key = istKey(iso);
+    if (!key) return "";
+    const today = istKey(new Date());
+    if (key === today) return "Today " + istClock(iso);
+    if (key === istYesterdayKey()) return "Yesterday " + istClock(iso);
+    return istClock(iso);
+  }
+  function timeLabelOld(iso) {
     if (!iso) return "";
     const key = dayKey(iso);
     const now = new Date();
@@ -33,7 +61,15 @@
     return MB.localDayKey ? MB.localDayKey(iso) : String(iso || "").slice(0, 10);
   }
   function dayHeading(iso) {
-    return MB.friendlyDate(dayKey(iso));
+    const key = istKey(iso);
+    if (!key) return "Earlier";
+    if (key === istKey(new Date())) return "Today";
+    if (key === istYesterdayKey()) return "Yesterday";
+    const bits = key.split("-");
+    if (bits.length !== 3) return key;
+    const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const label = Number(bits[2]) + " " + mon[Number(bits[1]) - 1];
+    return bits[0] === istKey(new Date()).slice(0, 4) ? label : label + " " + bits[0];
   }
   function payloadOf(n) {
     const p = n && n.payload;
@@ -289,7 +325,7 @@
   function groupByDay(rows) {
     const groups = [];
     (rows || []).forEach((row) => {
-      const key = dayKey(row.created_at);
+      const key = istKey(row.created_at);
       const heading = dayHeading(row.created_at);
       const last = groups[groups.length - 1];
       if (last && last.key === key) last.rows.push(row);
@@ -298,6 +334,12 @@
     return groups;
   }
 
+  function isSystemItem(n) {
+    const type = String((n && n.type) || "");
+    if (/push_test|test|budget|system/.test(type)) return true;
+    if (/^test notification/i.test(String((n && n.title) || ""))) return true;
+    return false;
+  }
   function rowHtml(n, ctx) {
     const view = copyFor(n, ctx);
     const unread = !n.read_at;
@@ -317,9 +359,13 @@
       subHtml = `<div class="item-sub notif-when">${timeHtml}</div>`;
     }
     const href = view.href || "dashboard.html";
+    const system = isSystemItem(n);
+    const avatar = system
+      ? `<span class="avatar avatar-fallback avatar-md notif-system" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>`
+      : MB.avatarHtml(view.actor, "md");
     return `<article class="list-item notif-item ${unread ? "is-unread" : ""} ${view.actions.length ? "has-actions" : ""}" data-id="${escapeHtml(n.id)}" data-href="${escapeHtml(href)}">
       ${MB.rowLink ? MB.rowLink(href, view.title) : `<a class="row-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(view.title)}"></a>`}
-      <span class="activity-avatar notif-avatar">${MB.avatarHtml(view.actor, "md")}<span class="activity-badge is-${escapeHtml(view.kind)}" aria-hidden="true">${badgeSvg(view.kind)}</span>${unread ? `<span class="notif-dot" title="Unread" aria-label="Unread"></span>` : ""}</span>
+      <span class="activity-avatar notif-avatar">${avatar}<span class="activity-badge is-${escapeHtml(view.kind)}" aria-hidden="true">${badgeSvg(view.kind)}</span>${unread ? `<span class="notif-dot" title="Unread" aria-label="Unread"></span>` : ""}</span>
       <div class="notif-copy">
         <div class="item-title">${escapeHtml(view.title)}</div>
         ${subHtml}
@@ -384,40 +430,140 @@
       } else if (box) box.innerHTML = "";
     } catch (e) { console.warn(e); }
 
-    const { data, error } = await MB.client().from("notifications").select("*").eq("user_id", ctx.uid).order("created_at", { ascending: false }).limit(80);
-    if (error) { $("notif-list").innerHTML = `<p class="empty">${escapeHtml(MB.errorMessage(error))}</p>`; return; }
-    let rows = data || [];
+    const listEl = $("notif-list");
+    const markAll = $("mark-all");
+    const PAGE = 30;
     const viewCtx = { uid: ctx.uid, room: ctx.room, members, expenses, splits, settlements };
+    let rows = [];
+    let hasMore = false;
+    let loadingMore = false;
+    let loaded = false;
 
+    function sortRows(list) {
+      const seen = new Set();
+      return list.filter((n) => {
+        if (!n || !n.id || seen.has(n.id)) return false;
+        seen.add(n.id);
+        return true;
+      }).sort((a, b) => {
+        const d = new Date(b.created_at || 0) - new Date(a.created_at || 0);
+        return d || String(b.id).localeCompare(String(a.id));
+      });
+    }
+    function unreadCount() { return rows.filter((r) => !r.read_at).length; }
+    function syncMarkAll() {
+      if (markAll) markAll.hidden = !loaded || unreadCount() === 0;
+    }
+    async function syncBadges() {
+      try { MB.setNotifBadge(await MB.loadUnreadCount()); } catch (e) { MB.setNotifBadge(unreadCount()); }
+    }
+    function loadingHtml() {
+      return `<div class="notif-loading" role="status" aria-live="polite"><span class="notif-spinner" aria-hidden="true"></span>Loading notifications…</div>`;
+    }
+    function errorHtml() {
+      return `<div class="notif-error" role="alert"><p class="item-title">Couldn't load notifications</p><p class="card-sub">Check your connection and try again.</p><button type="button" class="secondary-btn" id="notif-retry">Try again</button></div>`;
+    }
     function paint() {
+      if (!listEl) return;
+      syncMarkAll();
       if (!rows.length) {
-        $("notif-list").innerHTML = MB.emptyState({ art: "images/illu-people.webp", title: "Nothing in your inbox", text: "You'll see join requests, share requests, and payment updates here." });
+        listEl.innerHTML = MB.emptyState({ art: "images/illu-people.webp", title: "Nothing in your inbox", text: "New updates about your room will show up here." });
         return;
       }
       const groups = groupByDay(rows);
-      $("notif-list").innerHTML = groups.map((g) => `
+      listEl.innerHTML = groups.map((g) => `
         <section class="activity-day notif-day">
           <h3 class="day-heading">${escapeHtml(g.heading)}</h3>
           <div class="list notif-feed">${g.rows.map((n) => rowHtml(n, viewCtx)).join("")}</div>
-        </section>`).join("");
+        </section>`).join("") + (hasMore ? `<div class="notif-more-wrap"><button type="button" class="secondary-btn" id="notif-more"${loadingMore ? " disabled" : ""}>${loadingMore ? "Loading…" : "Load more"}</button></div>` : "");
       bind();
     }
-
+    async function fetchUpTo(want) {
+      const { data, error } = await MB.client().from("notifications").select("*").eq("user_id", ctx.uid).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(want + 1);
+      if (error) throw error;
+      return data || [];
+    }
+    async function load(opts) {
+      opts = opts || {};
+      if (!opts.quiet && !loaded && listEl) listEl.innerHTML = loadingHtml();
+      try {
+        const want = Math.max(PAGE, rows.length);
+        const list = await fetchUpTo(want);
+        rows = sortRows(list.slice(0, want));
+        hasMore = list.length > want;
+        loaded = true;
+        paint();
+        syncBadges();
+      } catch (err) {
+        if (!loaded && listEl) {
+          listEl.innerHTML = errorHtml();
+          $("notif-retry")?.addEventListener("click", () => load());
+        } else if (!opts.quiet) {
+          MB.showToast && MB.showToast("Couldn't refresh notifications. Showing the last loaded list.", "error");
+        }
+      }
+    }
+    async function loadMore() {
+      if (loadingMore) return;
+      loadingMore = true;
+      paint();
+      try {
+        const want = rows.length + PAGE;
+        const list = await fetchUpTo(want);
+        rows = sortRows(list.slice(0, want));
+        hasMore = list.length > want;
+      } catch (err) {
+        MB.showToast && MB.showToast("Couldn't load more. Try again.", "error");
+      }
+      loadingMore = false;
+      paint();
+    }
+    async function markRead(ids) {
+      const before = rows.map((r) => [r, r.read_at]);
+      const now = new Date().toISOString();
+      rows.forEach((r) => { if (!r.read_at && (!ids || ids.includes(r.id))) r.read_at = now; });
+      paint();
+      MB.setNotifBadge(unreadCount());
+      try {
+        const { error } = await MB.client().rpc("mark_notifications_read", { p_ids: ids });
+        if (error) throw error;
+        syncBadges();
+        return true;
+      } catch (err) {
+        before.forEach(([r, v]) => { r.read_at = v; });
+        paint();
+        syncBadges();
+        MB.showToast && MB.showToast("Couldn't mark as read. Try again.", "error");
+        return false;
+      }
+    }
+    function targetMissing(n, href) {
+      const type = String(n.type || "");
+      if (type === "expense_deleted") return "This expense was deleted.";
+      const m = /#\/activity\/expense\/([^?&]+)/.exec(href || "");
+      if (m && ctx.room && expenses.length && expenses.length < 120) {
+        const id = decodeURIComponent(m[1]);
+        if (!expenses.some((e) => e.id === id)) return "This expense is no longer available.";
+      }
+      return "";
+    }
     function bind() {
-      $("notif-list").querySelectorAll(".notif-item").forEach((el) => {
-        const go = async (e) => {
+      listEl.querySelectorAll(".notif-item").forEach((el) => {
+        el.addEventListener("click", (e) => {
           if (e.target.closest(".notif-action, button, .btn-row")) return;
-          if (e && e.preventDefault) e.preventDefault();
+          e.preventDefault();
           const id = el.getAttribute("data-id");
           const href = el.getAttribute("data-href") || "dashboard.html";
-          try { await MB.client().rpc("mark_notifications_read", { p_ids: [id] }); } catch (err) { /* still navigate */ }
-          location.href = href;
-        };
-        el.addEventListener("click", go);
-        const link = el.querySelector("a.row-link");
-        if (link) link.addEventListener("click", go);
+          const n = rows.find((r) => r.id === id) || {};
+          const gone = targetMissing(n, href);
+          const done = n.read_at ? Promise.resolve(true) : markRead([id]);
+          if (gone) { MB.showToast && MB.showToast(gone); return; }
+          if (isSystemItem(n) && !n.link) return;
+          // Give the read update a moment to save, but never block navigation for long.
+          Promise.race([done, new Promise((res) => setTimeout(res, 1200))]).then(() => { location.href = href; });
+        });
       });
-      $("notif-list").querySelectorAll(".notif-action").forEach((btn) => {
+      listEl.querySelectorAll(".notif-action").forEach((btn) => {
         btn.addEventListener("click", async (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -428,40 +574,48 @@
             if (act === "confirm") {
               const { error: err } = await MB.client().rpc("confirm_settlement", { p_settlement_id: id, p_force: false });
               if (err) throw err;
-              const s = settlements.find((x) => x.id === id);
-              if (s) { s.status = "confirmed"; s.confirmed_at = new Date().toISOString(); s.confirmed_by = ctx.uid; }
+              const st = settlements.find((x) => x.id === id);
+              if (st) { st.status = "confirmed"; st.confirmed_at = new Date().toISOString(); st.confirmed_by = ctx.uid; }
             } else if (act === "reject") {
               const { error: err } = await MB.client().rpc("reject_settlement", { p_settlement_id: id });
               if (err) throw err;
-              const s = settlements.find((x) => x.id === id);
-              if (s) { s.status = "rejected"; s.rejected_at = new Date().toISOString(); s.rejected_by = ctx.uid; }
+              const st = settlements.find((x) => x.id === id);
+              if (st) { st.status = "rejected"; st.rejected_at = new Date().toISOString(); st.rejected_by = ctx.uid; }
             } else if (act === "accept") {
               const res = await MB.respondToShare(id, true);
               if (res && res.error) throw res.error;
-              splits = (splits || []).map((s) => s.expense_id === id && s.user_id === ctx.uid ? Object.assign({}, s, { status: "accepted" }) : s);
+              splits = (splits || []).map((sp) => sp.expense_id === id && sp.user_id === ctx.uid ? Object.assign({}, sp, { status: "accepted" }) : sp);
             }
-            const noteId = btn.closest(".notif-item") && btn.closest(".notif-item").getAttribute("data-id");
-            if (noteId) {
-              try { await MB.client().rpc("mark_notifications_read", { p_ids: [noteId] }); } catch (err) { /* ignore */ }
-              const note = rows.find((r) => r.id === noteId);
-              if (note) note.read_at = new Date().toISOString();
-            }
+            const item = btn.closest(".notif-item");
+            const noteId = item && item.getAttribute("data-id");
             paint();
+            if (noteId) markRead([noteId]);
           } catch (err) {
             btn.disabled = false;
-            MB.showPageError(MB.errorMessage(err));
+            if (MB.showToast) MB.showToast(MB.errorMessage(err), "error"); else MB.showPageError(MB.errorMessage(err));
           }
         });
       });
+      $("notif-more")?.addEventListener("click", loadMore);
     }
+    markAll?.addEventListener("click", () => { if (unreadCount()) markRead(null); });
 
-    paint();
-    $("mark-all")?.addEventListener("click", async () => {
-      const { error: err } = await MB.client().rpc("mark_notifications_read", { p_ids: null });
-      if (err) return MB.showPageError(MB.errorMessage(err));
-      rows.forEach((r) => { r.read_at = r.read_at || new Date().toISOString(); });
-      paint();
-    });
+    await load();
+
+    let refreshTimer = null;
+    const refreshSoon = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { if (!document.hidden) load({ quiet: true }); }, 400);
+    };
+    try {
+      const ch = MB.client().channel("notif-page-" + ctx.uid);
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + ctx.uid }, refreshSoon).subscribe();
+    } catch (e) { /* focus refresh and polling still work */ }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSoon(); });
+    window.addEventListener("focus", refreshSoon);
+    window.addEventListener("pageshow", (ev) => { if (ev.persisted) refreshSoon(); });
+    window.addEventListener("online", refreshSoon);
+    setInterval(() => { if (!document.hidden) load({ quiet: true }); }, 60000);
   }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));
 })();

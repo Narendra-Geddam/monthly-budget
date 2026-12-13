@@ -3988,3 +3988,15 @@ svg.brand-logo { background: none !important; display: block; flex: 0 0 auto; bo
 /* v56: no + button on the Appearance page; it covered the checkmarks. */
 body.appearance-page .fab-root, body.appearance-page #fab-scrim { display: none !important; }
 .appearance-page .page { padding-bottom: 32px; }
+
+/* ---------- v58: Notifications page ---------- */
+.notif-page-head, #main > .card > .card-head { align-items: center; }
+#mark-all { white-space: nowrap; flex: 0 0 auto; }
+#mark-all[hidden] { display: none !important; }
+.notif-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 28px 8px; color: var(--muted); font-weight: 600; }
+.notif-spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: notif-spin .8s linear infinite; }
+@keyframes notif-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .notif-spinner { animation: none; } }
+.notif-error { text-align: center; padding: 24px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.notif-more-wrap { display: flex; justify-content: center; padding: 14px 0 4px; }
+.notif-system { display: grid; place-items: center; background: var(--accent-soft) !important; color: var(--accent) !important; }

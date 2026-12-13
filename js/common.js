@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "57";
-  const MANIFEST_HREF = "manifest.json?v=57";
+  const APP_VERSION = "58";
+  const MANIFEST_HREF = "manifest.json?v=58";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -3912,7 +3912,7 @@
     enhanceSelect,
     CATEGORIES, PERSONAL_EXPENSE_CATS, INCOME_CATS, CAT_COLORS, CAT_COLOR_TOKENS, CAT_ICONS, CURRENCIES, MONTHS, ICONS,
     $, escapeHtml, errorMessage, formatMoney, equalSplits,
-    getSelectedMonth, setSelectedMonth, monthLabel, monthBounds, todayISO, localDayKey,
+    getSelectedMonth, setSelectedMonth, monthLabel, monthBounds, todayISO, localDayKey, dayKeyInZone,
     GROUP_TYPES, roomTypeMeta, isTripRoom, periodBounds, formatDateRange, openGroupSwitcher, openCreateGroupSheet, paintGroupSwitch, groupNetLabel,
     client, uid, currentPage, configured,
     getActiveRoomId, setActiveRoomId,
