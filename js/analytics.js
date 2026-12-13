@@ -7,6 +7,13 @@
     if (charts[id]) { charts[id].destroy(); delete charts[id]; }
   }
 
+  function withAlpha(hex, alpha) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex).trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+  }
+
   function makeChart(id, config) {
     destroy(id);
     const el = document.getElementById(id);
@@ -21,9 +28,9 @@
   const legend = { labels: { color: MB.cssToken("--text", "#FFFFFF"), boxWidth: 12 } };
 
   function highlightBars(values) {
-    const accent = MB.cssToken("--accent", "#9FE870");
-    const owe = MB.cssToken("--owe", "#FB7185");
-    const getback = MB.cssToken("--getback", "#9FE870");
+    const accent = MB.cssToken("--brand", MB.cssToken("--accent", "#10B981"));
+    const owe = MB.cssToken("--expense-fill", "#EF4444");
+    const getback = MB.cssToken("--income-fill", "#10B981");
     if (!values.length) return values.map(() => accent);
     const used = values.filter((v) => v > 0);
     const max = Math.max(...used, 0);
@@ -137,8 +144,8 @@
       data: {
         labels: keys.map((k) => shortMonth(k)),
         datasets: [
-          { type: "bar", label: "Spending", data: values, backgroundColor: "#388bfd", borderRadius: 6, maxBarThickness: 32 },
-          { type: "line", label: "Budget", data: keys.map(() => budget || null), borderColor: "#e3b341", borderDash: [6, 4], pointRadius: 0, borderWidth: 2 },
+          { type: "bar", label: "Spending", data: values, backgroundColor: MB.cssToken("--brand", "#10B981"), borderRadius: 6, maxBarThickness: 32 },
+          { type: "line", label: "Budget", data: keys.map(() => budget || null), borderColor: MB.cssToken("--warn-fill", "#F59E0B"), borderDash: [6, 4], pointRadius: 0, borderWidth: 2 },
         ],
       },
       options: { plugins: { legend }, scales: { x: axis, y: { ...axis, beginAtZero: true } }, maintainAspectRatio: false },
@@ -181,7 +188,7 @@
     const data = members.map((m) => monthRows.filter((e) => e && e.paid_by === m.id).reduce((s, e) => s + Number(e.amount), 0));
     makeChart("chart-members", {
       type: "bar",
-      data: { labels, datasets: [{ label: "Paid", data, backgroundColor: "#a371f7", borderRadius: 6, maxBarThickness: 40 }] },
+      data: { labels, datasets: [{ label: "Paid", data, backgroundColor: MB.cssToken("--chart-2", "#6366F1"), borderRadius: 6, maxBarThickness: 40 }] },
       options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { ...axis, beginAtZero: true }, y: axis }, maintainAspectRatio: false },
     });
   }
@@ -202,9 +209,9 @@
       data: {
         labels: days.map((d) => d.slice(8)),
         datasets: [
-          { label: "Daily", data: daily, borderColor: "#58a6ff", backgroundColor: "rgba(88,166,255,.15)", fill: true, tension: 0.25, pointRadius: 0, yAxisID: "y" },
-          { label: "Cumulative", data: cum, borderColor: MB.cssToken("--accent", "#9FE870"), tension: 0.2, pointRadius: 0, yAxisID: "y1" },
-          { label: "Budget", data: days.map(() => budget || null), borderColor: "#e3b341", borderDash: [5, 4], pointRadius: 0, yAxisID: "y1" },
+          { label: "Daily", data: daily, borderColor: MB.cssToken("--chart-2", "#1B4965"), backgroundColor: withAlpha(MB.cssToken("--chart-2", "#1B4965"), 0.16), fill: true, tension: 0.25, pointRadius: 0, yAxisID: "y" },
+          { label: "Cumulative", data: cum, borderColor: MB.cssToken("--brand", "#10B981"), tension: 0.2, pointRadius: 0, yAxisID: "y1" },
+          { label: "Budget", data: days.map(() => budget || null), borderColor: MB.cssToken("--warn-fill", "#F59E0B"), borderDash: [5, 4], pointRadius: 0, yAxisID: "y1" },
         ],
       },
       options: {
@@ -270,6 +277,11 @@
       await render(ctx, mode, range);
     }));
     await render(ctx, mode, range);
+    window.addEventListener("mb-theme-change", () => {
+      axis.ticks.color = MB.cssToken("--muted", "#B5B5B0");
+      legend.labels.color = MB.cssToken("--text", "#FFFFFF");
+      render(ctx, mode, range).catch(() => {});
+    });
   }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));
 })();

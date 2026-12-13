@@ -4,18 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="Shared roommate expenses for your bachelor room." />
-  <meta name="theme-color" content="#F4F4F2" />
+  <meta name="theme-color" content="#F8FAFC" />
   <meta name="color-scheme" content="light" />
   <style>
-    html, body { background-color: #F4F4F2; color-scheme: light; }
-    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #0E1410; color-scheme: dark; }
+    html, body { background-color: #F8FAFC; color-scheme: light; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #080D17; color-scheme: dark; }
   </style>
   <script>
     (function () {
+      var BG = {"finance":["#F8FAFC","#080D17"],"premium":["#FAFAF9","#090909"],"fresh":["#F0FDFA","#071E1C"],"corporate":["#F8FAFC","#090E20"],"soft":["#FAF9FF","#131131"]};
       try {
         var t = localStorage.getItem("monthly-budget-theme");
         if (t !== "light" && t !== "dark") t = "light";
-        var bg = t === "light" ? "#F4F4F2" : "#0E1410";
+        var p = localStorage.getItem("monthly-budget-palette");
+        if (!BG[p]) p = "finance";
+        var bg = BG[p][t === "light" ? 0 : 1];
+        document.documentElement.setAttribute("data-palette", p);
         document.documentElement.setAttribute("data-theme", t);
         document.documentElement.style.backgroundColor = bg;
         document.documentElement.style.colorScheme = t;
@@ -26,14 +30,15 @@
         if (document.body) document.body.style.backgroundColor = bg;
       } catch (e) {
         document.documentElement.setAttribute("data-theme", "light");
-        document.documentElement.style.backgroundColor = "#F4F4F2";
+        document.documentElement.setAttribute("data-palette", "finance");
+        document.documentElement.style.backgroundColor = "#F8FAFC";
         document.documentElement.style.colorScheme = "light";
       }
     })();
   </script>
   <title>Sign up · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=54" />
+  <link rel="manifest" href="manifest.json?v=55" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -42,7 +47,7 @@
 <body class="auth-body">
   <main class="auth-card">
     <div class="auth-brand">
-      <img src="favicon.svg?v=22" alt="" width="40" height="40" />
+      <svg class="brand-logo" viewBox="90 40 200 200" width="40" height="40" role="img" aria-label="Monthly Budget"><rect x="90" y="40" width="200" height="200" rx="48" fill="var(--logo-bg, #9FE870)"/><circle cx="190" cy="140" r="62" fill="var(--logo-ink, #163300)"/><path d="M188 102 A38 38 0 0 0 188 178 Z" fill="var(--logo-bg, #9FE870)"/><path d="M192 102 A38 38 0 0 1 192 178 Z" fill="var(--logo-light, #E2F6D5)"/><path d="M175 120 H205 M175 131 H205 M178 120 H184 C200 120 200 142 184 142 H178 L198 162" fill="none" stroke="var(--logo-ink, #163300)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div>
         <p class="brand-kicker">Roommate expenses</p>
         <h1>Monthly Budget</h1>

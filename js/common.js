@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "54";
-  const MANIFEST_HREF = "manifest.json?v=54";
+  const APP_VERSION = "55";
+  const MANIFEST_HREF = "manifest.json?v=55";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -353,7 +353,21 @@
   let profile = null;
   let currency = "INR";
 
-  const THEME_CHROME = { light: "#F4F4F2", dark: "#0E1410" };
+  const PALETTE_KEY = "monthly-budget-palette";
+  const DEFAULT_PALETTE = "finance";
+  // Colour themes. swatches = primary, secondary, accent, surface. chrome = page background used for the browser theme-color.
+  const PALETTES = [
+    { id: "finance", name: "Modern Finance", sub: "Navy & Emerald", swatches: ["#14213D", "#1B4965", "#10B981", "#D1FAE5"], chrome: { light: "#F8FAFC", dark: "#080D17" } },
+    { id: "premium", name: "Premium", sub: "Black & Gold", swatches: ["#171717", "#262626", "#D4AF37", "#F5E6B3"], chrome: { light: "#FAFAF9", dark: "#090909" } },
+    { id: "fresh", name: "Fresh & Friendly", sub: "Teal & Mint", swatches: ["#134E4A", "#0F766E", "#2DD4BF", "#CCFBF1"], chrome: { light: "#F0FDFA", dark: "#071E1C" } },
+    { id: "corporate", name: "Corporate", sub: "Blue & Indigo", swatches: ["#172554", "#1D4ED8", "#6366F1", "#DBEAFE"], chrome: { light: "#F8FAFC", dark: "#090E20" } },
+    { id: "soft", name: "Soft & Minimal", sub: "Lavender", swatches: ["#312E81", "#6366F1", "#A78BFA", "#EDE9FE"], chrome: { light: "#FAF9FF", dark: "#131131" } },
+  ];
+  function paletteById(id) { return PALETTES.find((p) => p.id === id) || PALETTES[0]; }
+  function currentPalette() {
+    const id = document.documentElement.getAttribute("data-palette");
+    return paletteById(id || DEFAULT_PALETTE).id;
+  }
   function cssToken(name, fallback) {
     try {
       const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -362,7 +376,8 @@
     return fallback;
   }
   function themeChromeColor(theme) {
-    return THEME_CHROME[theme] || THEME_CHROME.dark;
+    const p = paletteById(document.documentElement.getAttribute("data-palette") || DEFAULT_PALETTE);
+    return p.chrome[theme] || p.chrome.dark;
   }
   function applyThemeColor(theme) {
     const color = themeChromeColor(theme);
@@ -384,11 +399,15 @@
       let t = localStorage.getItem(THEME_KEY);
       // No saved choice: light, whatever the phone's own dark-mode setting says.
       if (t !== "light" && t !== "dark") t = "light";
+      let pid = localStorage.getItem(PALETTE_KEY);
+      if (!PALETTES.some((p) => p.id === pid)) pid = DEFAULT_PALETTE;
+      document.documentElement.setAttribute("data-palette", pid);
       document.documentElement.setAttribute("data-theme", t);
       applyThemeColor(t);
     } catch (e) {
       document.documentElement.setAttribute("data-theme", "light");
-      try { document.documentElement.style.backgroundColor = THEME_CHROME.light; } catch (e2) { /* ignore */ }
+      document.documentElement.setAttribute("data-palette", DEFAULT_PALETTE);
+      try { document.documentElement.style.backgroundColor = PALETTES[0].chrome.light; } catch (e2) { /* ignore */ }
     }
   }
   applyThemeEarly();
@@ -436,6 +455,59 @@
     applyThemeColor(theme);
     syncThemeToggle();
     try { window.dispatchEvent(new CustomEvent("mb-theme-change", { detail: { theme } })); } catch (e) { /* ignore */ }
+  }
+  function setPalette(id) {
+    const p = paletteById(id);
+    document.documentElement.setAttribute("data-palette", p.id);
+    try { localStorage.setItem(PALETTE_KEY, p.id); } catch (e) { /* ignore */ }
+    applyThemeColor(currentTheme());
+    try { window.dispatchEvent(new CustomEvent("mb-theme-change", { detail: { theme: currentTheme(), palette: p.id } })); } catch (e) { /* ignore */ }
+  }
+  // ---- Install app (PWA) ----
+  let deferredInstall = null;
+  const installListeners = [];
+  function installState() {
+    if (isStandaloneApp()) return "installed";
+    if (deferredInstall) return "prompt";
+    if (isIosDevice()) return "ios";
+    return "none";
+  }
+  function notifyInstall() { installListeners.forEach((fn) => { try { fn(installState()); } catch (e) { /* ignore */ } }); }
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; notifyInstall(); });
+  window.addEventListener("appinstalled", () => { deferredInstall = null; notifyInstall(); });
+  try { window.matchMedia("(display-mode: standalone)").addEventListener("change", notifyInstall); } catch (e) { /* ignore */ }
+  async function promptInstall() {
+    if (!deferredInstall) return "unavailable";
+    const ev = deferredInstall;
+    deferredInstall = null;
+    let outcome = "dismissed";
+    try { ev.prompt(); const choice = await ev.userChoice; outcome = (choice && choice.outcome) || "dismissed"; } catch (e) { /* ignore */ }
+    notifyInstall();
+    return outcome;
+  }
+  // Wires an "Install app" control. Hidden when installed or when installing is not possible.
+  // opts: { control, note, onState }. Tap = browser install prompt (Android, desktop Chrome/Edge) or iPhone steps.
+  function bindInstall(opts) {
+    const control = opts.control;
+    const note = opts.note;
+    if (!control) return;
+    const IOS_STEPS = "<b>Install on iPhone or iPad:</b> tap the Share button, then <b>Add to Home Screen</b>.";
+    function paint(state) {
+      const show = state === "prompt" || state === "ios";
+      control.hidden = !show;
+      if (!show && note) note.hidden = true;
+      if (opts.onState) opts.onState(state);
+    }
+    control.addEventListener("click", async () => {
+      const state = installState();
+      if (state === "prompt") { await promptInstall(); return; }
+      if (state === "ios" && note) {
+        note.innerHTML = IOS_STEPS;
+        note.hidden = !note.hidden;
+      }
+    });
+    installListeners.push(paint);
+    paint(installState());
   }
   function themeToggleLabel() {
     return currentTheme() === "dark" ? "Switch to light theme" : "Switch to dark theme";
@@ -1596,7 +1668,7 @@
       header.innerHTML = `
         <div class="brand">
           <a class="brand-logo-link" href="dashboard.html" title="Home">
-            <img class="brand-logo" src="${withBase("favicon.svg?v=22")}" width="32" height="32" alt="" />
+            <svg class="brand-logo" viewBox="90 40 200 200" width="32" height="32" role="img" aria-label="Monthly Budget"><rect x="90" y="40" width="200" height="200" rx="48" fill="var(--logo-bg, #9FE870)"/><circle cx="190" cy="140" r="62" fill="var(--logo-ink, #163300)"/><path d="M188 102 A38 38 0 0 0 188 178 Z" fill="var(--logo-bg, #9FE870)"/><path d="M192 102 A38 38 0 0 1 192 178 Z" fill="var(--logo-light, #E2F6D5)"/><path d="M175 120 H205 M175 131 H205 M178 120 H184 C200 120 200 142 184 142 H178 L198 162" fill="none" stroke="var(--logo-ink, #163300)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a>
           <p class="brand-text" id="group-current">
             <span class="group-switch-emoji" id="group-switch-emoji" hidden></span>
@@ -3858,7 +3930,7 @@
     invitePageUrl, inviteShareText, whatsappShareHref, copyInviteMessage, shareInvite, safeNextPath,
     avatarHtml, paintHeaderAvatar, enhancePasswordFields, bindPasswordRules, itemizedSplits, fetchFxRate, proofThumbHtml, openProofLightbox, bindProofLightbox,
     compressImage, signedReceiptUrl, loadChartJs, whenVisible, cssToken, initials,
-    bootAuthPage, bootApp, runPage, clearCachedState, showError, hideError, showPageError, showToast, patchProfile, bustAvatarUrl, setTheme, currentTheme, siteBase, withBase, originUrl,
+    bootAuthPage, bootApp, runPage, clearCachedState, showError, hideError, showPageError, showToast, patchProfile, bustAvatarUrl, setTheme, currentTheme, PALETTES, currentPalette, setPalette, installState, promptInstall, bindInstall, siteBase, withBase, originUrl,
     get profile() { return profile; },
     setCurrency(code) { currency = code; },
     get currency() { return currency; },

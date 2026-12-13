@@ -88,4 +88,5 @@
     });
   }
   bootAuthPage();
+  if (window.MB.bindInstall) window.MB.bindInstall({ control: document.getElementById("install-btn"), note: document.getElementById("install-note") });
 })();
