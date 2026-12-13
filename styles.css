@@ -1225,12 +1225,6 @@ html[data-theme="light"] .filter-chip.is-active { color: var(--on-accent); backg
   width: 100%;
 }
 .activity-title-row h2 { margin: 0; }
-.activity-expenses-link {
-  margin-left: auto;
-  flex-shrink: 0; white-space: nowrap; font-size: 0.82rem; font-weight: 700;
-  color: var(--accent); text-decoration: none; text-align: right;
-}
-.activity-expenses-link:hover { text-decoration: underline; }
 .activity-filters {
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
 }
@@ -4133,4 +4127,18 @@ select.filter-chip {
 .page-head-bar { min-height: 32px; }
 .page-head-title { margin: 0; font-size: 1.05rem; }
 .requests-list-card:has(> #pending-list:empty) { display: none; }
-.activity-expenses-link[hidden] { display: none; }
+
+/* v62: clear, consistent gaps around the compact filter rows */
+/* Pages lay children out with a 14px flex gap; Activity's wrapper has no gap, so it gets the margin. */
+.filter-bar,
+.analytics-filters { margin: 0; }
+.analytics-privacy { margin: 0 2px; }
+#activity-home > .activity-filter-bar { margin: 0 0 14px; }
+
+/* v62: icons inside history timeline dots */
+.timeline .tl-icon svg { width: 14px; height: 14px; display: block; }
+.timeline li .tl-icon.is-ok,
+.timeline li.is-done .tl-icon { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.timeline li .tl-icon.is-bad,
+.timeline li.is-declined .tl-icon { background: color-mix(in srgb, var(--owe) 16%, var(--surface)); color: var(--owe); border-color: color-mix(in srgb, var(--owe) 55%, transparent); }
+.timeline li .tl-icon.is-muted { background: var(--icon); color: var(--muted); border-color: var(--border); }

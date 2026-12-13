@@ -27,16 +27,84 @@
   }
 
   function nameOf(id, members, fallback) {
-    if (!id) return fallback || "Someone";
+    if (!id) return fallback || "Former member";
     if (id === MB.uid()) return "You";
     const list = members || [];
     const m = list.find((p) => p && p.id === id);
-    return (m && (m.display_name || m.name)) || fallback || "Someone";
+    return (m && (m.display_name || m.name)) || fallback || "Former member";
   }
 
   function personOf(id, members) {
     const list = members || [];
-    return list.find((p) => p && p.id === id) || { id: id || "", display_name: "Someone" };
+    return list.find((p) => p && p.id === id) || { id: id || "", display_name: "Former member" };
+  }
+
+
+  const TL_ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    pencil: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l2 2"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    dot: '<circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>',
+  };
+
+  function timelineKind(action) {
+    const a = String(action || "");
+    if (/restored|undeleted/.test(a)) return { icon: "undo", tone: "ok" };
+    if (/deleted|voided/.test(a)) return { icon: "trash", tone: "bad" };
+    if (/declined|rejected/.test(a)) return { icon: "x", tone: "bad" };
+    if (/edited|updated/.test(a)) return { icon: "pencil", tone: "ok" };
+    if (/accepted|forced|confirmed|settled|paid|received/.test(a)) return { icon: "check", tone: "ok" };
+    if (/added|recorded|created|joined/.test(a)) return { icon: "plus", tone: "ok" };
+    return { icon: "dot", tone: "muted" };
+  }
+
+  function timelineIcon(action) {
+    const k = timelineKind(action);
+    const path = TL_ICONS[k.icon] || TL_ICONS.dot;
+    return '<span class="tl-icon is-' + k.tone + '" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg></span>';
+  }
+
+  // Fills in people missing from the room member list (members who left) and,
+  // for deleted expenses, recovers the payer from the saved "added" history.
+  async function enrichDetailPeople(data) {
+    if (!data || typeof data !== "object") return;
+    const members = Array.isArray(data.members) ? data.members.slice() : [];
+    const known = new Set(members.filter(Boolean).map((m) => m.id));
+    const history = Array.isArray(data.history) ? data.history : [];
+    if (data.type === "expense" && data.deleted && data.expense && !data.expense.paid_by) {
+      const src = history.find((h) => h && h.detail && typeof h.detail === "object" && h.detail.paid_by);
+      if (src) data.expense = Object.assign({}, data.expense, { paid_by: src.detail.paid_by });
+    }
+    const ids = new Set();
+    const want = (id) => { if (id && !known.has(id)) ids.add(id); };
+    if (data.expense) want(data.expense.paid_by);
+    (data.splits || []).forEach((sp) => { if (sp) { want(sp.user_id); want(sp.forced_by); } });
+    if (data.settlement) { want(data.settlement.from_user); want(data.settlement.to_user); }
+    history.forEach((h) => {
+      if (!h) return;
+      want(h.actor_id);
+      const d = h.detail && typeof h.detail === "object" ? h.detail : {};
+      want(d.paid_by); want(d.user_id);
+    });
+    const missing = [...ids];
+    if (missing.length && MB.client) {
+      try {
+        const { data: profiles } = await MB.client().from("profiles").select("id, display_name, avatar_url").in("id", missing);
+        (profiles || []).forEach((p) => {
+          if (p && p.id && !known.has(p.id)) { members.push({ id: p.id, display_name: p.display_name || "Former member", avatar_url: p.avatar_url || null, former: true }); known.add(p.id); }
+        });
+      } catch (e) { /* keep going with what we have */ }
+    }
+    history.forEach((h) => {
+      if (h && h.actor_id && !known.has(h.actor_id) && h.actor_name && h.actor_name !== "Someone") {
+        members.push({ id: h.actor_id, display_name: h.actor_name, avatar_url: h.actor_avatar || null });
+        known.add(h.actor_id);
+      }
+    });
+    data.members = members;
   }
 
   function timeOf(iso) {
@@ -80,7 +148,7 @@
   }
 
   function historyItem(row, members) {
-    const actor = row.actor_name || nameOf(row.actor_id, members, "Someone");
+    const actor = row.actor_name || nameOf(row.actor_id, members, "Former member");
     const you = row.actor_id && row.actor_id === MB.uid();
     const who = you ? "You" : actor;
     const d = row.detail && typeof row.detail === "object" ? row.detail : {};
@@ -146,7 +214,7 @@
     }
     const cls = /voided|rejected|deleted|declined/.test(row.action || "") ? "is-declined" : "is-done";
     return `<li class="${cls}">
-      <span class="tl-icon" aria-hidden="true"></span>
+      ${timelineIcon(row.action)}
       <div class="tl-body">
         <div class="tl-title">${escapeHtml(text)}</div>
         <div class="tl-time">${escapeHtml(timeOf(row.created_at))}</div>
@@ -433,6 +501,7 @@
       if (payload && payload.type === "settlement" && payload.settlement && payload.settlement.proof_path && MB.signedReceiptUrl) {
         try { payload.settlement._proofUrl = await MB.signedReceiptUrl(payload.settlement.proof_path); } catch (e) {}
       }
+      try { await enrichDetailPeople(payload); } catch (e) { /* render with the data we have */ }
       renderDetail(payload);
     } catch (err) {
       if (body) body.innerHTML = `<p class="empty">${escapeHtml(MB.errorMessage(err))}</p>`;
