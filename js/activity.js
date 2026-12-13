@@ -529,6 +529,8 @@
   }
 
   function paintFilters() {
+    const expLink = document.querySelector(".activity-expenses-link");
+    if (expLink) expLink.hidden = kind === "expenses";
     const scopeEl = $("scope-filter");
     const kindEl = $("kind-filter");
     if (!scopeEl || !kindEl) return;

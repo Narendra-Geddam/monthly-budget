@@ -38,7 +38,7 @@
   </script>
   <title>Activity · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=60" />
+  <link rel="manifest" href="manifest.json?v=61" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -48,31 +48,14 @@
   <header id="topbar" class="topbar"></header>
   <main class="page" id="main">
     <div id="activity-home">
-    <section class="card is-outline activity-card">
-      <header class="card-head activity-head">
-        <div>
-          <div class="activity-title-row">
-            <h2>Activity</h2>
-            <a class="activity-expenses-link" href="activity.html?kind=expenses">Expenses</a>
-          </div>
-          <p class="card-sub" id="activity-sub">Things that involve you.</p>
-        </div>
-      </header>
-      <div class="activity-filters">
-        <label class="field">
-          <span>Room</span>
-          <select id="scope-filter" class="select pill-select" aria-label="Room"></select>
-        </label>
-        <label class="field">
-          <span>Type</span>
-          <select id="kind-filter" class="select pill-select" aria-label="Type"></select>
-        </label>
-        <label class="field">
-          <span>Person</span>
-          <select id="person-filter" class="select pill-select" aria-label="Person"></select>
-        </label>
+    <div class="filter-bar activity-filter-bar" role="group" aria-label="Activity filters">
+      <div class="filter-chips">
+        <select id="scope-filter" class="filter-chip" aria-label="Room"></select>
+        <select id="kind-filter" class="filter-chip" aria-label="Type"></select>
+        <select id="person-filter" class="filter-chip" aria-label="Person"></select>
       </div>
-    </section>
+      <a class="activity-expenses-link filter-bar-link" href="activity.html?kind=expenses">Expenses</a>
+    </div>
     <div id="activity-feed" class="activity-feed"></div>
     <div id="activity-more-wrap" class="activity-more-wrap" hidden>
       <button type="button" class="secondary-btn" id="activity-more">Load more</button>
