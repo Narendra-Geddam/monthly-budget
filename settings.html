@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="App preferences: appearance, notifications and install." />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="color-scheme" content="light" />
+  <style>
+    html, body { background-color: #F8FAFC; color-scheme: light; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #080D17; color-scheme: dark; }
+  </style>
+  <script>
+    (function () {
+      var BG = {"finance":["#F8FAFC","#080D17"],"premium":["#FAFAF9","#090909"],"fresh":["#F0FDFA","#071E1C"],"corporate":["#F8FAFC","#090E20"],"soft":["#FAF9FF","#131131"]};
+      try {
+        var t = localStorage.getItem("monthly-budget-theme");
+        if (t !== "light" && t !== "dark") t = "light";
+        var p = localStorage.getItem("monthly-budget-palette");
+        if (!BG[p]) p = "finance";
+        var bg = BG[p][t === "light" ? 0 : 1];
+        document.documentElement.setAttribute("data-palette", p);
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.backgroundColor = bg;
+        document.documentElement.style.colorScheme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", bg);
+        var cs = document.querySelector('meta[name="color-scheme"]');
+        if (cs) cs.setAttribute("content", t);
+        if (document.body) document.body.style.backgroundColor = bg;
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-palette", "finance");
+        document.documentElement.style.backgroundColor = "#F8FAFC";
+        document.documentElement.style.colorScheme = "light";
+      }
+    })();
+  </script>
+  <title>Settings · Monthly Budget</title>
+  <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json?v=56" />
+  <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
+  <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
+  <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="profile-page settings-page">
+  <header id="topbar" class="topbar"></header>
+  <main class="page" id="main">
+    <h1 class="display-title appearance-title">Settings</h1>
+    <p class="card-sub appearance-lead">App preferences on this device.</p>
+
+    <section class="profile-group" id="preferences">
+      <h2>Preferences</h2>
+      <a class="profile-row" href="appearance.html" id="appearance-row">
+        <span class="row-icon" aria-hidden="true">🎨</span>
+        <span><span class="row-title">Appearance</span><span class="row-sub" id="appearance-row-sub">Color theme and light or dark</span></span>
+        <span class="chevron">›</span>
+      </a>
+      <a class="profile-row" href="room-settings.html" id="row-defaults">
+        <span class="row-icon" aria-hidden="true">⚙️</span>
+        <span><span class="row-title">Default splits</span><span class="row-sub">How new room expenses are split</span></span>
+        <span class="chevron">›</span>
+      </a>
+    </section>
+
+    <section class="profile-group" id="notification-settings">
+    <h2>Notifications</h2>
+    <button type="button" class="profile-row" id="push-toggle" aria-pressed="false">
+    <span class="row-icon" aria-hidden="true">🔊</span>
+    <span><span class="row-title">Push alerts</span><span class="row-sub" id="push-status">Checking notification status…</span></span>
+    <span class="row-state" id="push-state"></span>
+    </button>
+    <div class="profile-row" id="push-permission-row" role="group" aria-label="Browser permission">
+    <span class="row-icon" aria-hidden="true">🔐</span>
+    <span><span class="row-title">Browser permission</span><span class="row-sub" id="push-permission">Checking…</span></span>
+    <span class="row-state" id="push-permission-state"></span>
+    </div>
+    <button type="button" class="profile-row" id="push-test">
+    <span class="row-icon" aria-hidden="true">📨</span>
+    <span><span class="row-title">Send test notification</span><span class="row-sub">Check that alerts reach this device</span></span>
+    <span class="chevron">›</span>
+    </button>
+    <p class="notice" id="ios-push-hint" hidden>On iPhone, Web Push works only after you add this app to your Home Screen (Share → Add to Home Screen), then open it from there. This needs iOS 16.4 or later.</p>
+    <p class="form-error" id="push-error" hidden></p>
+    <p class="form-ok" id="push-ok" hidden></p>
+    <button type="button" class="profile-row" id="install-row" hidden>
+    <span class="row-icon" aria-hidden="true">⬇️</span>
+    <span><span class="row-title">Install app</span><span class="row-sub">Add Monthly Budget to your home screen</span></span>
+    <span class="chevron">›</span>
+    </button>
+    <p class="install-note" id="install-note" hidden></p>
+    </section>
+  </main>
+  <nav id="bottom-nav" class="bottom-nav"></nav>
+  <script defer src="config.js"></script>
+  <script defer src="vendor/supabase.min.js"></script>
+  <script defer src="js/mb-client.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/settings.js"></script>
+</body>
+</html>

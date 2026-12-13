@@ -1,5 +1,5 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v55";
+const SHELL_CACHE = "mb-shell-v56";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
@@ -12,10 +12,16 @@ const SHELL_FILES = [
   "add-expense.html",
   "settle.html",
   "login.html",
+  "appearance.html",
+  "settings.html",
+  "profile.html",
   "styles.css",
   "fonts/plus-jakarta-latin.woff2",
   "fonts/plus-jakarta-latin-ext.woff2",
   "js/common.js",
+  "js/settings.js",
+  "js/appearance.js",
+  "js/profile.js",
   "js/dashboard.js",
   "js/activity.js",
   "js/activity-detail.js",

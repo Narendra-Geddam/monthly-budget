@@ -18,10 +18,8 @@
         panel.hidden = !panel.hidden;
       });
     });
-    paintThemePicker();
-    MB.bindInstall({ control: $("install-row"), note: $("install-note") });
     const inRoom = !!(ctx.room && ctx.room.id);
-    ["row-defaults", "row-leave", "row-invite"].forEach((id) => {
+    ["row-leave", "row-invite"].forEach((id) => {
       const el = $(id);
       if (el && !inRoom) el.hidden = true;
     });
@@ -176,7 +174,6 @@
         showError("delete-error", errorMessage(err));
       }
     });
-    await setupPushCard();
 
     $("logout").addEventListener("click", async () => {
       if (MB.clearCachedState) MB.clearCachedState();
@@ -185,111 +182,5 @@
     });
   }
 
-  function paintThemePicker() {
-    const list = $("theme-list");
-    if (!list) return;
-    const check = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const paint = () => {
-      const cur = MB.currentPalette();
-      list.innerHTML = MB.PALETTES.map((p) => {
-        const sw = p.swatches.map((c) => '<i style="background:' + c + '"></i>').join("");
-        return '<button type="button" class="theme-opt' + (p.id === cur ? " is-selected" : "") + '" role="radio" aria-checked="' + (p.id === cur) + '" data-palette-id="' + p.id + '">'
-          + '<span class="theme-swatches" aria-hidden="true">' + sw + '</span>'
-          + '<span><span class="theme-name">' + escapeHtml(p.name) + '</span><span class="theme-sub">' + escapeHtml(p.sub) + (p.id === "finance" ? " · default" : "") + '</span></span>'
-          + '<span class="theme-check" aria-hidden="true">' + check + '</span></button>';
-      }).join("");
-      document.querySelectorAll("#color-theme [data-mode]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-mode") === MB.currentTheme()));
-    };
-    list.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-palette-id]");
-      if (!btn) return;
-      MB.setPalette(btn.getAttribute("data-palette-id"));
-      paint();
-    });
-    document.querySelectorAll("#color-theme [data-mode]").forEach((b) => b.addEventListener("click", () => {
-      MB.setTheme(b.getAttribute("data-mode"));
-      paint();
-    }));
-    paint();
-  }
-
-  async function setupPushCard() {
-    const status = $("push-status");
-    const toggle = $("push-toggle");
-    const state = $("push-state");
-    const permEl = $("push-permission");
-    const permState = $("push-permission-state");
-    const test = $("push-test");
-    const hint = $("ios-push-hint");
-    if (MB.isIosDevice()) hint.hidden = false;
-    let busy = false;
-    let isOn = false;
-    async function refresh() {
-      const supported = "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
-      if (!supported) {
-        status.textContent = "This browser does not support phone notifications.";
-        state.textContent = "";
-        permEl.textContent = "Not supported here";
-        permState.textContent = "";
-        toggle.disabled = true;
-        test.disabled = true;
-        return;
-      }
-      const permission = Notification.permission;
-      const sub = await MB.getPushSubscription().catch(() => null);
-      isOn = permission === "granted" && !!sub;
-      toggle.setAttribute("aria-pressed", String(isOn));
-      state.textContent = isOn ? "On" : "Off";
-      permState.textContent = permission === "granted" ? "Allowed" : permission === "denied" ? "Blocked" : "Not asked";
-      permEl.textContent = permission === "granted" ? "This browser can show alerts" : permission === "denied" ? "Allow notifications for this site in your browser or system settings" : "You will be asked when you turn push alerts on";
-      if (MB.isIosDevice() && !MB.isStandaloneApp()) status.textContent = "Add Monthly Budget to your Home Screen first, then turn this on from the installed app.";
-      else if (isOn) status.textContent = "On. Room bills, share requests and budget alerts reach this device, even when the app is closed.";
-      else if (permission === "denied") status.textContent = "Blocked in your browser settings.";
-      else status.textContent = "Off. Tap to get room bills, share requests and budget alerts on this device.";
-      toggle.disabled = permission === "denied" && !isOn;
-      test.disabled = !isOn;
-    }
-    toggle.addEventListener("click", async () => {
-      if (busy) return;
-      busy = true;
-      hideError("push-error");
-      $("push-ok").hidden = true;
-      try {
-        if (isOn) {
-          await MB.unsubscribePush();
-          $("push-ok").textContent = "Push alerts turned off on this device.";
-        } else {
-          await MB.subscribePush();
-          $("push-ok").textContent = "Push alerts turned on.";
-        }
-        $("push-ok").hidden = false;
-      } catch (err) {
-        showError("push-error", errorMessage(err));
-      } finally {
-        busy = false;
-        await refresh();
-      }
-    });
-    test.addEventListener("click", async () => {
-      if (busy || test.disabled) return;
-      busy = true;
-      hideError("push-error");
-      $("push-ok").hidden = true;
-      try {
-        const result = await MB.sendTestPush();
-        $("push-ok").hidden = false;
-        const n = result && result.sent;
-        $("push-ok").textContent = n
-          ? ("Test sent to this device (" + n + "). Check your notification bar and the in-app inbox.")
-          : "Test sent. Check your notification bar and the in-app inbox.";
-      } catch (err) {
-        showError("push-error", errorMessage(err));
-      } finally {
-        busy = false;
-        await refresh();
-      }
-    });
-    await refresh();
-  }
   (MB.runPage ? MB.runPage(main) : main().catch((err) => { console.error(err); MB.showPageError(MB.errorMessage(err)); }));
 })();

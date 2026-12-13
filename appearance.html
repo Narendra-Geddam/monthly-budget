@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Choose your colour theme and light or dark mode." />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="color-scheme" content="light" />
+  <style>
+    html, body { background-color: #F8FAFC; color-scheme: light; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #080D17; color-scheme: dark; }
+  </style>
+  <script>
+    (function () {
+      var BG = {"finance":["#F8FAFC","#080D17"],"premium":["#FAFAF9","#090909"],"fresh":["#F0FDFA","#071E1C"],"corporate":["#F8FAFC","#090E20"],"soft":["#FAF9FF","#131131"]};
+      try {
+        var t = localStorage.getItem("monthly-budget-theme");
+        if (t !== "light" && t !== "dark") t = "light";
+        var p = localStorage.getItem("monthly-budget-palette");
+        if (!BG[p]) p = "finance";
+        var bg = BG[p][t === "light" ? 0 : 1];
+        document.documentElement.setAttribute("data-palette", p);
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.backgroundColor = bg;
+        document.documentElement.style.colorScheme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", bg);
+        var cs = document.querySelector('meta[name="color-scheme"]');
+        if (cs) cs.setAttribute("content", t);
+        if (document.body) document.body.style.backgroundColor = bg;
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-palette", "finance");
+        document.documentElement.style.backgroundColor = "#F8FAFC";
+        document.documentElement.style.colorScheme = "light";
+      }
+    })();
+  </script>
+  <title>Appearance · Monthly Budget</title>
+  <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json?v=56" />
+  <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
+  <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
+  <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="profile-page appearance-page">
+  <header id="topbar" class="topbar"></header>
+  <main class="page" id="main">
+    <h1 class="display-title appearance-title">Appearance</h1>
+    <p class="card-sub appearance-lead">Pick a colour theme and choose light or dark. Your choice is saved on this device.</p>
+
+    <section class="profile-group" id="appearance-preview-group">
+      <h2>Preview</h2>
+      <div class="preview-card" aria-hidden="true">
+        <div class="preview-top">
+          <span class="preview-logo"></span>
+          <span class="preview-title">Monthly Budget</span>
+          <span class="preview-chip is-active">Home</span>
+          <span class="preview-chip">Personal</span>
+        </div>
+        <div class="preview-hero">
+          <span class="preview-kicker">OVERALL</span>
+          <span class="preview-amount">&#8377;4,200</span>
+          <span class="preview-btn">Remind</span>
+        </div>
+        <div class="preview-row">
+          <span class="preview-dot"></span>
+          <span class="preview-text"><b>Groceries</b><small>Split with the room</small></span>
+          <span class="preview-income">+&#8377;800</span>
+        </div>
+        <div class="preview-row">
+          <span class="preview-dot is-exp"></span>
+          <span class="preview-text"><b>Internet bill</b><small>Your share</small></span>
+          <span class="preview-expense">&#8722;&#8377;300</span>
+        </div>
+        <div class="preview-bar"><span></span></div>
+        <div class="preview-nav">
+          <span class="is-active">Home</span><span>Analytics</span><span>Activity</span><span>Personal</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-group" id="color-theme">
+      <h2>Color theme</h2>
+      <div class="theme-list" id="theme-list" role="radiogroup" aria-label="Color theme"></div>
+    </section>
+
+    <section class="profile-group" id="mode-group">
+      <h2>Light or dark</h2>
+      <div class="mode-seg" role="group" aria-label="Light or dark">
+        <button type="button" id="mode-light" data-mode="light">Light</button>
+        <button type="button" id="mode-dark" data-mode="dark">Dark</button>
+      </div>
+    </section>
+  </main>
+  <script defer src="config.js"></script>
+  <script defer src="vendor/supabase.min.js"></script>
+  <script defer src="js/mb-client.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/appearance.js"></script>
+</body>
+</html>

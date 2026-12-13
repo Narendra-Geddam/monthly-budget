@@ -38,7 +38,7 @@
   </script>
   <title>Profile · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=55" />
+  <link rel="manifest" href="manifest.json?v=56" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -92,7 +92,7 @@
     </section>
 
     <section class="profile-group">
-      <h2>Settings</h2>
+      <h2>Account</h2>
       <button type="button" class="profile-row" data-panel="details">
         <span class="row-icon" aria-hidden="true">👤</span>
         <span><span class="row-title">Personal details</span><span class="row-sub">Name, photo, phone, UPI, currency</span></span>
@@ -126,48 +126,6 @@
           <button type="submit" class="secondary-btn">Update password</button>
         </form>
       </div>
-      <a class="profile-row" href="room-settings.html" id="row-defaults">
-        <span class="row-icon" aria-hidden="true">⚙️</span>
-        <span><span class="row-title">Default splits</span><span class="row-sub">How new room expenses are split</span></span>
-        <span class="chevron">›</span>
-      </a>
-    </section>
-
-    <section class="profile-group" id="color-theme">
-      <h2>Color theme</h2>
-      <div class="theme-list" id="theme-list" role="radiogroup" aria-label="Color theme"></div>
-      <div class="mode-seg" role="group" aria-label="Light or dark">
-        <button type="button" id="mode-light" data-mode="light">Light</button>
-        <button type="button" id="mode-dark" data-mode="dark">Dark</button>
-      </div>
-    </section>
-
-    <section class="profile-group" id="notification-settings">
-      <h2>Notifications</h2>
-      <button type="button" class="profile-row" id="push-toggle" aria-pressed="false">
-        <span class="row-icon" aria-hidden="true">🔊</span>
-        <span><span class="row-title">Push alerts</span><span class="row-sub" id="push-status">Checking notification status…</span></span>
-        <span class="row-state" id="push-state"></span>
-      </button>
-      <div class="profile-row" id="push-permission-row" role="group" aria-label="Browser permission">
-        <span class="row-icon" aria-hidden="true">🔐</span>
-        <span><span class="row-title">Browser permission</span><span class="row-sub" id="push-permission">Checking…</span></span>
-        <span class="row-state" id="push-permission-state"></span>
-      </div>
-      <button type="button" class="profile-row" id="push-test">
-        <span class="row-icon" aria-hidden="true">📨</span>
-        <span><span class="row-title">Send test notification</span><span class="row-sub">Check that alerts reach this device</span></span>
-        <span class="chevron">›</span>
-      </button>
-      <p class="notice" id="ios-push-hint" hidden>On iPhone, Web Push works only after you add this app to your Home Screen (Share → Add to Home Screen), then open it from there. This needs iOS 16.4 or later.</p>
-      <p class="form-error" id="push-error" hidden></p>
-      <p class="form-ok" id="push-ok" hidden></p>
-      <button type="button" class="profile-row" id="install-row" hidden>
-        <span class="row-icon" aria-hidden="true">⬇️</span>
-        <span><span class="row-title">Install app</span><span class="row-sub">Add Monthly Budget to your home screen</span></span>
-        <span class="chevron">›</span>
-      </button>
-      <p class="install-note" id="install-note" hidden></p>
     </section>
 
     <section class="profile-group">

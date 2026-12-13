@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "55";
-  const MANIFEST_HREF = "manifest.json?v=55";
+  const APP_VERSION = "56";
+  const MANIFEST_HREF = "manifest.json?v=56";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1650,7 +1650,7 @@
     return { text: "You owe " + formatMoney(Math.abs(netAmt)), cls: "is-bad" };
   }
 
-  const MORE_PAGES = ["my-share.html", "settle.html", "room.html", "profile.html", "requests.html", "room-settings.html", "expenses.html", "notifications.html", "invite.html", "members.html", "member.html"];
+  const MORE_PAGES = ["my-share.html", "settle.html", "room.html", "profile.html", "requests.html", "room-settings.html", "expenses.html", "notifications.html", "invite.html", "members.html", "member.html", "settings.html", "appearance.html"];
 
   function injectShell(options) {
     const page = currentPage();
@@ -1658,11 +1658,12 @@
     const header = document.getElementById("topbar");
     if (header) {
       header.className = "topbar";
-      if (page === "profile.html") {
+      if (page === "profile.html" || page === "appearance.html" || page === "settings.html") {
+        const backHref = page === "appearance.html" ? "settings.html" : page === "settings.html" ? "dashboard.html" : "dashboard.html";
         document.body.classList.add("profile-page");
         header.innerHTML = `
           <div class="profile-top">
-            <a class="back-btn" href="dashboard.html" aria-label="Back">${ICONS.prev}</a>
+            <a class="back-btn" href="${backHref}" aria-label="Back">${ICONS.prev}</a>
           </div>`;
       } else {
       header.innerHTML = `
@@ -2129,6 +2130,7 @@
         ].join(""))}
         ${moreSection("You", [
           moreRow("profile.html", ICONS.user, "Profile", null, "is-forest"),
+          moreRow("settings.html", ICONS.gear, "Settings", null, "is-mint"),
           moreRow("notifications.html", ICONS.bell, "Notifications", "data-notif-badge", "is-lime"),
         ].join(""))}
       </div>

@@ -3959,3 +3959,32 @@ html[data-theme="light"] .filter-chip.is-active { background: var(--accent-soft)
 /* Logo follows the colour theme: accent tile, primary ink. */
 :root { --logo-bg: var(--brand); --logo-ink: var(--brand-deep); --logo-light: color-mix(in srgb, var(--brand) 25%, #fff); }
 svg.brand-logo { background: none !important; display: block; flex: 0 0 auto; border-radius: 0; }
+
+/* ---------- v56: Appearance page ---------- */
+.appearance-title { margin: 6px 4px 4px; }
+.appearance-lead { margin: 0 4px 18px; }
+.preview-card { margin: 0 4px 6px; border-radius: 22px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.preview-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--bg-accent); border-bottom: 1px solid var(--border); }
+.preview-logo { width: 22px; height: 22px; border-radius: 7px; background: var(--brand); flex: 0 0 auto; }
+.preview-title { font-weight: 800; font-size: .9rem; margin-right: auto; }
+.preview-chip { font-size: .72rem; font-weight: 750; padding: 4px 10px; border-radius: 999px; background: var(--icon); color: var(--text); }
+.preview-chip.is-active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.preview-hero { margin: 12px; padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; color: #fff;
+  background: linear-gradient(140deg, var(--bal-1, #2E7D17) 0%, var(--bal-2, #276A12) 55%, var(--bal-3, #1F5A0C) 100%); }
+.preview-kicker { font-size: .66rem; font-weight: 800; letter-spacing: .08em; opacity: .9; }
+.preview-amount { font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; }
+.preview-btn { margin-top: 6px; background: #fff; color: var(--bal-3, #1F5A0C); border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 800; }
+.preview-row { display: flex; align-items: center; gap: 10px; margin: 0 12px 8px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.preview-dot { width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); flex: 0 0 auto; }
+.preview-text { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: .85rem; }
+.preview-text small { color: var(--muted); font-size: .74rem; }
+.preview-income { color: var(--income); font-weight: 800; font-size: .85rem; }
+.preview-expense { color: var(--expense); font-weight: 800; font-size: .85rem; }
+.preview-bar { height: 8px; margin: 4px 12px 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.preview-bar span { display: block; height: 100%; width: 62%; background: var(--brand); border-radius: 999px; }
+.preview-nav { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; background: var(--nav-bg); border-top: 1px solid var(--border); padding: 8px 4px; font-size: .7rem; font-weight: 750; color: var(--nav-inactive); }
+.preview-nav .is-active { color: var(--accent); }
+
+/* v56: no + button on the Appearance page; it covered the checkmarks. */
+body.appearance-page .fab-root, body.appearance-page #fab-scrim { display: none !important; }
+.appearance-page .page { padding-bottom: 32px; }
