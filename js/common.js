@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "58";
-  const MANIFEST_HREF = "manifest.json?v=58";
+  const APP_VERSION = "59";
+  const MANIFEST_HREF = "manifest.json?v=59";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -2079,6 +2079,19 @@
       <span class="sheet-chevron" aria-hidden="true">${ICONS.chevron}</span>
     </button>`;
   }
+  function moreProfileCard() {
+    const p = profile || {};
+    const email = (session && session.user && session.user.email) || "";
+    const name = p.display_name || (email ? email.split("@")[0] : "You");
+    const person = Object.assign({}, p, { display_name: name, id: p.id || uid() || name });
+    let avatar = "";
+    try { avatar = avatarHtml(person, "lg"); } catch (e) { avatar = ""; }
+    return `<a class="sheet-row more-profile" href="profile.html" aria-label="View profile">
+      <span class="more-profile-avatar" aria-hidden="true">${avatar}</span>
+      <span class="more-profile-text"><span class="more-profile-name">${escapeHtml(name)}</span><span class="more-profile-sub">${escapeHtml(email || "View profile")}</span></span>
+      <span class="sheet-chevron" aria-hidden="true">${ICONS.chevron}</span>
+    </a>`;
+  }
   function moreSection(title, rows) {
     return `<section class="sheet-section">
       <h3 class="sheet-section-label">${title}</h3>
@@ -2117,6 +2130,7 @@
         <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">${ICONS.close}</button>
       </header>
       <div class="sheet-body">
+        ${moreProfileCard()}
         ${moreSection("Money", [
           moreRow("settle.html", ICONS.arrowIn, "Balance &amp; settle up", null, "is-forest"),
           moreRow("requests.html", ICONS.list, "Share requests", "data-pending-badge", "is-mint"),
@@ -2129,7 +2143,6 @@
           moreRow("room-settings.html", ICONS.gear, "Room settings", null, "is-mint"),
         ].join(""))}
         ${moreSection("You", [
-          moreRow("profile.html", ICONS.user, "Profile", null, "is-forest"),
           moreRow("settings.html", ICONS.gear, "Settings", null, "is-mint"),
           moreRow("notifications.html", ICONS.bell, "Notifications", "data-notif-badge", "is-lime"),
         ].join(""))}
@@ -3228,7 +3241,7 @@
     const sw = avatarSwatch(p.id || p.user_id || p.actor_id || name);
     const style = `--avatar-bg:${sw.bg};--avatar-fg:${sw.fg};background:${sw.bg};color:${sw.fg}`;
     if (url) {
-      return `<span class="${klass}" style="${style}"><img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" /></span>`;
+      return `<span class="${klass}" data-initials="${escapeHtml(initials(name))}" style="${style}"><img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode(this.parentNode.getAttribute('data-initials')||''))" /></span>`;
     }
     return `<span class="avatar-fallback ${klass}" style="${style}">${escapeHtml(initials(name))}</span>`;
   }

@@ -4000,3 +4000,26 @@ body.appearance-page .fab-root, body.appearance-page #fab-scrim { display: none 
 .notif-error { text-align: center; padding: 24px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .notif-more-wrap { display: flex; justify-content: center; padding: 14px 0 4px; }
 .notif-system { display: grid; place-items: center; background: var(--accent-soft) !important; color: var(--accent) !important; }
+
+/* ---------- v59: More sheet ---------- */
+/* One icon style for every row. The is-forest circles used the solid --forest fill, which looked bright blue in some themes. */
+.sheet-row .sheet-icon.is-forest,
+html[data-theme="light"] .sheet-row .sheet-icon.is-forest,
+html[data-theme="dark"] .sheet-row .sheet-icon.is-forest {
+  background: color-mix(in srgb, var(--accent) 14%, var(--icon));
+  color: var(--accent);
+}
+.sheet-row .sheet-icon.is-lime,
+html[data-theme="light"] .sheet-row .sheet-icon.is-lime { background: color-mix(in srgb, var(--accent) 14%, var(--icon)); color: var(--accent); }
+.sheet-row .sheet-icon.is-mint,
+html[data-theme="light"] .sheet-row .sheet-icon.is-mint { background: color-mix(in srgb, var(--accent) 14%, var(--icon)); color: var(--accent); }
+.more-profile {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+}
+.more-profile:hover { text-decoration: none; background: var(--surface-2); }
+.more-profile-avatar { flex: 0 0 auto; display: grid; place-items: center; }
+.more-profile-avatar .avatar, .more-profile-avatar .avatar-fallback { width: 48px; height: 48px; }
+.more-profile-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.more-profile-name { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-profile-sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
