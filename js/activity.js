@@ -693,7 +693,7 @@
     paintFilters();
     syncFilterUrl();
     if (MB.bindActivityDetail) MB.bindActivityDetail();
-    $("activity-more").addEventListener("click", () => loadPage(false));
+    $("activity-more")?.addEventListener("click", () => loadPage(false));
     const sentinel = $("activity-more-wrap");
     if ("IntersectionObserver" in window && sentinel) {
       const io = new IntersectionObserver((entries) => {

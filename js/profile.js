@@ -6,11 +6,10 @@
     if (!ctx) return;
     const email = (ctx.session && ctx.session.user && ctx.session.user.email) || "";
     const fallbackName = ctx.profile.display_name || (email ? email.split("@")[0] : "You");
-    $("profile-name").value = ctx.profile.display_name || fallbackName;
+    if ($("profile-name")) $("profile-name").value = ctx.profile.display_name || fallbackName;
     const heading = $("profile-display-name");
     if (heading) heading.textContent = fallbackName;
-    $("profile-email").textContent = email;
-    $("profile-email").hidden = !email;
+    if ($("profile-email")) { $("profile-email").textContent = email; $("profile-email").hidden = !email; }
     document.querySelectorAll("[data-panel]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const panel = $("panel-" + btn.getAttribute("data-panel"));
@@ -29,10 +28,10 @@
     if (switchRow) switchRow.addEventListener("click", () => {
       if (MB.openGroupSwitcher) MB.openGroupSwitcher(ctx.rooms);
     });
-    $("profile-phone").value = ctx.profile.phone || "";
-    $("profile-upi").value = ctx.profile.upi_id || "";
-    $("profile-currency").innerHTML = MB.CURRENCIES.map((c) => `<option value="${c.code}">${c.code} (${c.symbol})</option>`).join("");
-    $("profile-currency").value = MB.currency;
+    if ($("profile-phone")) $("profile-phone").value = ctx.profile.phone || "";
+    if ($("profile-upi")) $("profile-upi").value = ctx.profile.upi_id || "";
+    if ($("profile-currency")) $("profile-currency").innerHTML = MB.CURRENCIES.map((c) => `<option value="${c.code}">${c.code} (${c.symbol})</option>`).join("");
+    if ($("profile-currency")) $("profile-currency").value = MB.currency;
     const preview = $("avatar-preview");
     preview.innerHTML = ctx.profile.avatar_url
       ? `<img src="${escapeHtml(ctx.profile.avatar_url)}" alt="" loading="lazy">`
@@ -56,7 +55,7 @@
         MB.paintHeaderAvatar({ display_name: name || fallbackName, avatar_url: url });
       }
     }
-    $("profile-avatar").addEventListener("change", async (ev) => {
+    $("profile-avatar")?.addEventListener("change", async (ev) => {
       const input = ev.target;
       const file = input.files && input.files[0];
       input.value = "";
@@ -124,7 +123,7 @@
     const validateProfile = MB.bindFormValidation
       ? MB.bindFormValidation($("profile-form"), collectProfileErrors, { button: $("profile-save") })
       : () => true;
-    $("profile-form").addEventListener("submit", async (e) => {
+    $("profile-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("profile-error");
       if (!validateProfile(true)) return;
@@ -146,7 +145,7 @@
       MB.paintHeaderAvatar(ctx.profile);
     });
     MB.bindPasswordRules({ passwordId: "new-password", confirmId: "new-password-confirm", hintId: "pw-hint", matchId: "pw-match", min: 8 });
-    $("password-form").addEventListener("submit", async (e) => {
+    $("password-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("pw-error");
       $("pw-ok").hidden = true;
@@ -160,7 +159,7 @@
       $("pw-ok").textContent = "Password updated.";
       $("password-form").reset();
     });
-    $("delete-account").addEventListener("click", async () => {
+    $("delete-account")?.addEventListener("click", async () => {
       const typed = prompt("This cannot be undone. Type DELETE to permanently remove your account.");
       if (typed !== "DELETE") return;
       hideError("delete-error");
@@ -175,7 +174,7 @@
       }
     });
 
-    $("logout").addEventListener("click", async () => {
+    $("logout")?.addEventListener("click", async () => {
       if (MB.clearCachedState) MB.clearCachedState();
         await MB.client().auth.signOut();
       location.replace("login.html");

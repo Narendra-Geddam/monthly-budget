@@ -29,7 +29,7 @@
           </div>
         </div>`;
       }).join("");
-      $("copy-code").addEventListener("click", async () => {
+      $("copy-code")?.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(ctx.room.code);
           $("copy-code").textContent = "Copied";
@@ -64,7 +64,7 @@
         if (MB.ICONS && !el.innerHTML) el.innerHTML = MB.ICONS.chevron;
       });
 
-      $("leave-room").addEventListener("click", async () => {
+      $("leave-room")?.addEventListener("click", async () => {
         const ok = MB.confirmAction
           ? await MB.confirmAction({
               title: "Leave this group?",
@@ -90,7 +90,7 @@
     if (typSel && dates) {
       typSel.addEventListener("change", () => { dates.hidden = typSel.value !== "trip"; });
     }
-    $("create-form").addEventListener("submit", async (e) => {
+    $("create-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("room-error");
       const typ = (typSel && typSel.value) || "home";
@@ -104,7 +104,7 @@
       MB.setActiveRoomId(data.id);
       location.reload();
     });
-    $("join-form").addEventListener("submit", async (e) => {
+    $("join-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("room-error");
       const { data, error } = await MB.client().rpc("join_room", { p_code: $("join-code").value });

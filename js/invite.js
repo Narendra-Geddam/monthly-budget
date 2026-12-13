@@ -96,7 +96,7 @@
       $("join-btn").textContent = "Request to join";
     }
 
-    $("join-form").addEventListener("submit", async (e) => {
+    $("join-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("join-error");
       $("join-btn").disabled = true;

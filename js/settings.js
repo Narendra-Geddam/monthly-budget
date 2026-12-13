@@ -20,6 +20,7 @@
   }
 
   async function setupPushCard() {
+    if (!$("push-toggle") || !$("push-status")) return; // older cached page without these rows
     const status = $("push-status");
     const toggle = $("push-toggle");
     const state = $("push-state");
@@ -55,7 +56,7 @@
       toggle.disabled = permission === "denied" && !isOn;
       test.disabled = !isOn;
     }
-    toggle.addEventListener("click", async () => {
+    toggle?.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
       hideError("push-error");
@@ -76,7 +77,7 @@
         await refresh();
       }
     });
-    test.addEventListener("click", async () => {
+    test?.addEventListener("click", async () => {
       if (busy || test.disabled) return;
       busy = true;
       hideError("push-error");
@@ -89,7 +90,11 @@
           ? ("Test sent to this device (" + n + "). Check your notification bar and the in-app inbox.")
           : "Test sent. Check your notification bar and the in-app inbox.";
       } catch (err) {
-        showError("push-error", errorMessage(err));
+        const raw = errorMessage(err) || "";
+        const friendly = /failed to send a request|failed to fetch|networkerror|load failed|edge function|not configured|unauthorized/i.test(raw)
+          ? "Couldn't send a test right now. Push alerts are still on."
+          : raw;
+        showError("push-error", friendly);
       } finally {
         busy = false;
         await refresh();

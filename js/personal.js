@@ -142,10 +142,10 @@
       $("per-limit").focus();
     }
     showRead();
-    $("add-cat-limit").addEventListener("click", () => host.appendChild(catRow(EXPENSE_CATS[0], "")));
+    $("add-cat-limit")?.addEventListener("click", () => host.appendChild(catRow(EXPENSE_CATS[0], "")));
     const cancel = $("budget-cancel");
     if (cancel) cancel.addEventListener("click", () => showRead());
-    $("budget-form").addEventListener("submit", async (e) => {
+    $("budget-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const raw = $("per-limit").value.trim();
       const { error: pErr } = await MB.client().from("profiles").update({

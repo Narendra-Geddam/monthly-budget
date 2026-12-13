@@ -84,7 +84,7 @@
       $("set-start").value = room.start_date || "";
       $("set-end").value = room.end_date || "";
       const syncTrip = () => { $("set-trip-dates").hidden = $("set-type").value !== "trip"; };
-      $("set-type").addEventListener("change", syncTrip);
+      $("set-type")?.addEventListener("change", syncTrip);
       syncTrip();
     }
     $("set-code").textContent = room.code;
@@ -100,14 +100,14 @@
       native.hidden = false;
       native.addEventListener("click", () => MB.shareInvite({ name: room.name, code: room.code }, inviter));
     }
-    $("copy-msg").addEventListener("click", async () => {
+    $("copy-msg")?.addEventListener("click", async () => {
       const ok = await MB.copyInviteMessage({ name: room.name, code: room.code }, inviter);
       $("copy-msg").textContent = ok ? "Copied" : "Copy failed";
       setTimeout(() => { $("copy-msg").textContent = "Copy message"; }, 1800);
       if (!ok) MB.showPageError(MB.inviteShareText({ name: room.name, code: room.code }, inviter));
     });
 
-    $("settings-form").addEventListener("submit", async (e) => {
+    $("settings-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       hideError("set-error");
       $("set-ok").hidden = true;
@@ -138,7 +138,7 @@
     if ($("archive-room")) {
       const archived = !!room.archived_at;
       $("archive-room").textContent = archived ? "Unarchive room" : "Archive room";
-      $("archive-room").addEventListener("click", async () => {
+      $("archive-room")?.addEventListener("click", async () => {
         const next = !room.archived_at;
         if (next && !confirm("Archive this room? It stays available under archived rooms and keeps its balances.")) return;
         const { error } = await MB.client().rpc("archive_room", { p_room_id: room.id, p_archived: next });
@@ -146,11 +146,11 @@
         location.href = "dashboard.html";
       });
     }
-    $("copy-code").addEventListener("click", async () => {
+    $("copy-code")?.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(room.code); $("copy-code").textContent = "Copied"; setTimeout(() => { $("copy-code").textContent = "Copy"; }, 1500); }
       catch (e) { MB.showPageError(room.code); }
     });
-    $("reset-code").addEventListener("click", async () => {
+    $("reset-code")?.addEventListener("click", async () => {
       if (!confirm("Reset the invite code? The old code will stop working.")) return;
       const { data, error } = await MB.client().rpc("reset_room_code", { p_room_id: room.id });
       if (error) return MB.showPageError(errorMessage(error));
@@ -218,7 +218,7 @@
     const validateRec = MB.bindFormValidation
       ? MB.bindFormValidation($("recurring-form"), collectRecErrors, { button: $("rec-save") })
       : () => true;
-    $("recurring-form").addEventListener("submit", async (e) => {
+    $("recurring-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!validateRec(true)) return;
       const { error } = await MB.client().rpc("upsert_recurring", {
@@ -238,7 +238,7 @@
       loadRecurring();
     });
 
-    $("export-csv").addEventListener("click", async () => {
+    $("export-csv")?.addEventListener("click", async () => {
       const { expenses, splits, settlements } = await MB.loadMonthData(room.id, ctx.month);
       const lines = ["type,date,description,category,person,amount,status"];
       expenses.forEach((e) => {

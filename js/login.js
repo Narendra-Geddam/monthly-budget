@@ -5,7 +5,7 @@
   if (switchLink && nextPath && nextPath !== "dashboard.html") {
     switchLink.href = "signup.html?next=" + encodeURIComponent(nextPath);
   }
-  document.getElementById("login-form").addEventListener("submit", async (event) => {
+  document.getElementById("login-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     hideError("auth-error");
     const email = $("auth-email").value.trim();
@@ -36,7 +36,7 @@
       hideError("auth-error");
       hideError("forgot-error");
     });
-    $("forgot-cancel").addEventListener("click", () => {
+    $("forgot-cancel")?.addEventListener("click", () => {
       forgotForm.hidden = true;
       loginForm.hidden = false;
     });

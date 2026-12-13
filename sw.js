@@ -1,5 +1,5 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v56";
+const SHELL_CACHE = "mb-shell-v57";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
@@ -130,10 +130,11 @@ self.addEventListener("fetch", (event) => {
         if (res && res.ok && !res.redirected) cache.put(key, res.clone()).catch(() => {});
         return res;
       });
-      if (hit) {
-        event.waitUntil(refresh.catch(() => {}));
-        return hit;
-      }
+      // v57: a cached shell file is served as it is and never rewritten in the background.
+      // Background refreshes used to mix a new JS file with old HTML (or the reverse) in the
+      // same cache during a release. New files only arrive together, when a new sw.js
+      // precaches the whole shell into a new cache and open pages reload.
+      if (hit) return hit;
       try { return await refresh; } catch (err) {
         const any = await cache.match(key);
         if (any) return any;

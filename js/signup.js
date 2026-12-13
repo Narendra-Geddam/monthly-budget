@@ -9,7 +9,7 @@
   if (params.get("code")) {
     try { sessionStorage.setItem("monthly-budget-pending-code", params.get("code").toUpperCase()); } catch (e) {}
   }
-  document.getElementById("signup-form").addEventListener("submit", async (event) => {
+  document.getElementById("signup-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     hideError("auth-error");
     const name = $("auth-name").value.trim();

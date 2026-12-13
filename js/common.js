@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "56";
-  const MANIFEST_HREF = "manifest.json?v=56";
+  const APP_VERSION = "57";
+  const MANIFEST_HREF = "manifest.json?v=57";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1710,7 +1710,7 @@
     }
     bindGroupSwitch(options && options.rooms);
     syncThemeToggle();
-    $("theme-toggle") && $("theme-toggle").addEventListener("click", () => {
+    $("theme-toggle") && $("theme-toggle")?.addEventListener("click", () => {
       setTheme(currentTheme() === "dark" ? "light" : "dark");
     });
     const more = $("more-btn");
@@ -1756,9 +1756,9 @@
       setSelectedMonth(key);
       location.reload();
     };
-    $("prev-month").addEventListener("click", () => go(shiftMonth(getSelectedMonth(), -1)));
-    $("next-month").addEventListener("click", () => go(shiftMonth(getSelectedMonth(), 1)));
-    $("month-input").addEventListener("change", (e) => go(e.target.value));
+    $("prev-month")?.addEventListener("click", () => go(shiftMonth(getSelectedMonth(), -1)));
+    $("next-month")?.addEventListener("click", () => go(shiftMonth(getSelectedMonth(), 1)));
+    $("month-input")?.addEventListener("change", (e) => go(e.target.value));
   }
 
   function ensureMonthChrome() {
@@ -1929,7 +1929,7 @@
         location.reload();
       });
     });
-    $("gd-create").addEventListener("click", () => {
+    $("gd-create")?.addEventListener("click", () => {
       closeGroupDrawer({ immediate: true, noFocus: true });
       openCreateGroupSheet();
     });
@@ -2029,7 +2029,7 @@
         dates.hidden = typeInput.value !== "trip";
       });
     });
-    $("create-group-form").addEventListener("submit", async (e) => {
+    $("create-group-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = $("create-group-name").value.trim();
       const typ = typeInput.value || "home";

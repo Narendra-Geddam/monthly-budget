@@ -456,7 +456,7 @@
     }
 
     paint();
-    $("mark-all").addEventListener("click", async () => {
+    $("mark-all")?.addEventListener("click", async () => {
       const { error: err } = await MB.client().rpc("mark_notifications_read", { p_ids: null });
       if (err) return MB.showPageError(MB.errorMessage(err));
       rows.forEach((r) => { r.read_at = r.read_at || new Date().toISOString(); });

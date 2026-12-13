@@ -11,7 +11,7 @@
     if (data && data.session) ready = true;
   });
 
-  document.getElementById("reset-form").addEventListener("submit", async (event) => {
+  document.getElementById("reset-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     hideError("auth-error");
     const password = $("auth-password").value;

@@ -145,8 +145,8 @@
       box.hidden = false;
       box.innerHTML = `<a class="primary-btn" href="${url}">Pay ${escapeHtml(to.display_name)} via UPI</a><p class="card-sub">${escapeHtml(to.upi_id)}</p>`;
     }
-    $("pay-to").addEventListener("change", paintUpi);
-    $("pay-amount").addEventListener("input", paintUpi);
+    $("pay-to")?.addEventListener("change", paintUpi);
+    $("pay-amount")?.addEventListener("input", paintUpi);
     paintUpi();
 
     let proofBlob = null;
@@ -191,7 +191,7 @@
       ? MB.bindFormValidation($("pay-form"), collectPayErrors, { button: $("pay-save") })
       : () => true;
 
-    $("pay-form").addEventListener("submit", async (event) => {
+    $("pay-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       hideError("pay-error");
       if (!validatePay(true)) return;

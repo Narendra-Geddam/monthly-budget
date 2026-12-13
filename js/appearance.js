@@ -7,6 +7,7 @@
     const list = $("theme-list");
     const check = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const paint = () => {
+      if (!list) return;
       const cur = MB.currentPalette();
       list.innerHTML = MB.PALETTES.map((p) => {
         const sw = p.swatches.map((c) => '<i style="background:' + c + '"></i>').join("");
@@ -21,7 +22,7 @@
         b.setAttribute("aria-pressed", String(on));
       });
     };
-    list.addEventListener("click", (e) => {
+    list?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-palette-id]");
       if (!btn) return;
       MB.setPalette(btn.getAttribute("data-palette-id"));

@@ -707,8 +707,8 @@
           $("fx-hint").textContent = MB.errorMessage(err);
         }
       };
-      $("exp-currency").addEventListener("change", syncFx);
-      $("exp-fx-rate").addEventListener("input", () => {
+      $("exp-currency")?.addEventListener("change", syncFx);
+      $("exp-fx-rate")?.addEventListener("input", () => {
         const from = $("exp-currency").value;
         const rate = Number($("exp-fx-rate").value) || 0;
         const orig = Number($("exp-amount").value) || 0;
@@ -733,12 +733,12 @@
           renderSplitUi();
         }
       });
-      $("exp-category").addEventListener("change", () => {
+      $("exp-category")?.addEventListener("change", () => {
         const cat = $("exp-category").value;
         const def = presets.find((p) => p.category && p.category === cat);
         if (def) { sel.value = def.id; sel.dispatchEvent(new Event("change")); }
       });
-      $("save-preset").addEventListener("click", async () => {
+      $("save-preset")?.addEventListener("click", async () => {
         const name = prompt("Name this split, e.g. Rent - equal 3");
         if (!name) return;
         const ids = selectedMemberIds();
@@ -754,10 +754,10 @@
     }
 
     if ($("add-item")) {
-      $("add-item").addEventListener("click", () => addItemRow());
-      $("apply-items").addEventListener("click", applyItemsToSplit);
-      $("exp-tax").addEventListener("input", paintItemSum);
-      $("exp-tip").addEventListener("input", paintItemSum);
+      $("add-item")?.addEventListener("click", () => addItemRow());
+      $("apply-items")?.addEventListener("click", applyItemsToSplit);
+      $("exp-tax")?.addEventListener("input", paintItemSum);
+      $("exp-tip")?.addEventListener("input", paintItemSum);
     }
 
     const scan = $("scan-receipt");
@@ -904,7 +904,7 @@
   function bindSubmitOnce() {
     if (submitBound) return;
     submitBound = true;
-    $("expense-form").addEventListener("submit", save);
+    $("expense-form")?.addEventListener("submit", save);
   }
   async function main() {
     const params = new URLSearchParams(location.search);
@@ -937,7 +937,7 @@
           setKind(btn.getAttribute("data-kind"), ctxNow);
         });
       });
-      $("per-type").addEventListener("change", () => {
+      $("per-type")?.addEventListener("change", () => {
         fillPersonalCategories();
         paintTypeWording();
       });
@@ -1027,7 +1027,7 @@
     }
 
     // Managers can mark someone's share as accepted, inline on that person's row.
-    $("split-box").addEventListener("click", async (ev) => {
+    $("split-box")?.addEventListener("click", async (ev) => {
       const btn = ev.target.closest && ev.target.closest("[data-force]");
       if (!btn || !editing) return;
       ev.preventDefault();
@@ -1038,7 +1038,7 @@
       if (error) { btn.disabled = false; return MB.showPageError(errorMessage(error)); }
       location.reload();
     });
-    $("exp-paid-by").addEventListener("change", renderSplitUi);
+    $("exp-paid-by")?.addEventListener("change", renderSplitUi);
 
     document.querySelectorAll("[data-split-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1049,13 +1049,13 @@
         renderSplitUi();
       });
     });
-    $("exp-amount").addEventListener("input", (ev) => {
+    $("exp-amount")?.addEventListener("input", (ev) => {
       if (ev.isTrusted) delete $("exp-amount").dataset.auto;
       renderSplitUi();
       if (document.querySelector("[data-item-row]")) paintItemSum();
     });
     bindSubmitOnce();
-    $("exp-delete").addEventListener("click", removeExpense);
+    $("exp-delete")?.addEventListener("click", removeExpense);
     refreshStatusPanel();
     renderSplitUi();
     if (MB.bindFormValidation) {

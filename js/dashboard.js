@@ -70,7 +70,7 @@
         });
       });
     }
-    $("create-form").addEventListener("submit", async (e) => {
+    $("create-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = $("new-room-name").value.trim();
       const typ = ($("new-room-type") && $("new-room-type").value) || "home";
@@ -84,7 +84,7 @@
       MB.setActiveRoomId(data.id);
       location.reload();
     });
-    $("join-form").addEventListener("submit", async (e) => {
+    $("join-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const { data, error } = await MB.client().rpc("join_room", { p_code: $("join-code").value });
       if (error) return MB.showError("room-error", MB.errorMessage(error));
@@ -202,11 +202,11 @@
     banner.hidden = false;
     if (banner.dataset.bound) return;
     banner.dataset.bound = "1";
-    $("push-banner-dismiss").addEventListener("click", () => {
+    $("push-banner-dismiss")?.addEventListener("click", () => {
       try { localStorage.setItem("mb-push-banner-snooze", String(Date.now() + 3 * 24 * 60 * 60 * 1000)); } catch (e) { /* ignore */ }
       banner.hidden = true;
     });
-    $("push-banner-enable").addEventListener("click", async () => {
+    $("push-banner-enable")?.addEventListener("click", async () => {
       const err = $("push-banner-error");
       if (err) { err.hidden = true; err.textContent = ""; }
       try {

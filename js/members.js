@@ -108,7 +108,7 @@
     if (ctx.isAdmin) {
       $("invite-card").hidden = false;
       await renderJoinRequests(ctx.room.id);
-      $("invite-form").addEventListener("submit", async (e) => {
+      $("invite-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
         hideError("invite-error");
         $("invite-ok").hidden = true;
