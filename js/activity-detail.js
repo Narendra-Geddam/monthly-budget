@@ -227,6 +227,7 @@
     return `<section class="detail-history">
       <h3>${escapeHtml(title || "History")}</h3>
       <ol class="timeline">${rows.map((r) => historyItem(r, members)).join("")}</ol>
+      <p class="history-note">Every change is logged and visible to everyone in the room.</p>
     </section>`;
   }
 

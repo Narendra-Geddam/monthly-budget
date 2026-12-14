@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Shared roommate expenses for your bachelor room." />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="color-scheme" content="light" />
+  <style>
+    html, body { background-color: #F8FAFC; color-scheme: light; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #080D17; color-scheme: dark; }
+  </style>
+  <script>
+    (function () {
+      var BG = {"finance":["#F8FAFC","#080D17"],"premium":["#FAFAF9","#090909"],"fresh":["#F0FDFA","#071E1C"],"corporate":["#F8FAFC","#090E20"],"soft":["#FAF9FF","#131131"]};
+      try {
+        var t = localStorage.getItem("monthly-budget-theme");
+        if (t !== "light" && t !== "dark") t = "light";
+        var p = localStorage.getItem("monthly-budget-palette");
+        if (!BG[p]) p = "finance";
+        var bg = BG[p][t === "light" ? 0 : 1];
+        document.documentElement.setAttribute("data-palette", p);
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.backgroundColor = bg;
+        document.documentElement.style.colorScheme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", bg);
+        var cs = document.querySelector('meta[name="color-scheme"]');
+        if (cs) cs.setAttribute("content", t);
+        if (document.body) document.body.style.backgroundColor = bg;
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-palette", "finance");
+        document.documentElement.style.backgroundColor = "#F8FAFC";
+        document.documentElement.style.colorScheme = "light";
+      }
+    })();
+  </script>
+  <title>Privacy · Monthly Budget</title>
+  <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json?v=64" />
+  <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="doc-body">
+  <main class="doc-page">
+    <a class="doc-back" href="javascript:void(0)" id="doc-back" aria-label="Go back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></a>
+    <h1 class="display-title">Privacy</h1>
+    <p class="doc-lead">Monthly Budget is built for a small room of friends. Here is what it keeps, who can see it, and how to remove it. Updated December 14, 2026.</p>
+
+    <section class="doc-sec">
+      <h2>What is stored</h2>
+      <ul>
+        <li>Your name, email and profile photo.</li>
+        <li>Optional details you add: phone number, UPI ID and preferred currency.</li>
+        <li>The rooms you belong to, and the expenses, shares, payments and receipt photos in them.</li>
+        <li>The history of changes to each expense or payment.</li>
+        <li>Your personal budget: income, spending and budgets.</li>
+        <li>Notifications, and a push address for this device if you turn alerts on.</li>
+      </ul>
+    </section>
+
+    <section class="doc-sec">
+      <h2>Where it lives</h2>
+      <p>Your data is kept with <strong>Supabase</strong>, a hosted database and login service. Connections to it are encrypted. Your passwords are never stored in readable form.</p>
+    </section>
+
+    <section class="doc-sec">
+      <h2>Who can see it</h2>
+      <ul>
+        <li><strong>Room members</strong> see the room's expenses, shares, payments, receipt photos and history, plus your name, photo, and any UPI ID or phone you added.</li>
+        <li><strong>Only you</strong> see your personal budget, income and spending.</li>
+        <li>People outside your rooms cannot see your expenses.</li>
+        <li>Profile photos are kept in a public folder, so anyone who has the exact photo link can open it. The link is not listed anywhere.</li>
+      </ul>
+    </section>
+
+    <section class="doc-sec">
+      <h2>No selling, no ads, no trackers</h2>
+      <p>Your data is never sold or shared for marketing. The app has no ads and no analytics or tracking tools.</p>
+      <p>It only talks to a few outside services to do its job: Supabase for your data, public exchange-rate services when you use another currency (they only get the currency codes), and a text-reading library that is downloaded when you scan a receipt.</p>
+    </section>
+
+    <section class="doc-sec">
+      <h2>Changes are logged</h2>
+      <p>Every change to an expense or payment is logged and visible to everyone in the room, so nothing is edited quietly.</p>
+    </section>
+
+    <section class="doc-sec">
+      <h2>Your choices</h2>
+      <p>You can edit your details any time from Profile. You can leave a room, or delete your account and data.</p>
+      <a class="doc-row is-danger" href="profile.html#delete-account">
+        <span class="doc-row-text"><span class="doc-row-title">Delete my account and data</span><span class="doc-row-sub">Opens Profile, where you confirm it</span></span>
+        <span class="doc-row-chev" aria-hidden="true">›</span>
+      </a>
+      <a class="doc-row" href="about.html">
+        <span class="doc-row-text"><span class="doc-row-title">About this app</span><span class="doc-row-sub">Who made it and how to reach them</span></span>
+        <span class="doc-row-chev" aria-hidden="true">›</span>
+      </a>
+    </section>
+  </main>
+  <script defer src="config.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/static-page.js"></script>
+</body>
+</html>

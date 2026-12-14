@@ -159,20 +159,77 @@
       $("pw-ok").textContent = "Password updated.";
       $("password-form").reset();
     });
-    $("delete-account")?.addEventListener("click", async () => {
-      const typed = prompt("This cannot be undone. Type DELETE to permanently remove your account.");
-      if (typed !== "DELETE") return;
-      hideError("delete-error");
-      try {
-        const { error } = await MB.client().rpc("delete_my_account");
-        if (error) throw error;
-        if (MB.clearCachedState) MB.clearCachedState();
-        await MB.client().auth.signOut();
-        location.replace("login.html");
-      } catch (err) {
-        showError("delete-error", errorMessage(err));
-      }
-    });
+    // Delete my account and data: red confirm dialog that needs "DELETE" typed.
+    function openDeleteDialog() {
+      const owned = (ctx.rooms || []).filter((r) => r && r.role === "owner");
+      const ownedNames = owned.map((r) => r.name).filter(Boolean);
+      const ownerNote = owned.length
+        ? '<p class="del-warn"><strong>You own ' + (ownedNames.length ? ownedNames.map(escapeHtml).join(", ") : "a room") + '.</strong> Deleting your account also deletes ' + (owned.length > 1 ? "those rooms" : "that room") + ' and everything in ' + (owned.length > 1 ? "them" : "it") + ', for every member.</p>'
+        : "";
+      const dlg = document.createElement("dialog");
+      dlg.className = "modal del-dialog";
+      dlg.setAttribute("aria-labelledby", "del-title");
+      dlg.innerHTML = '<form method="dialog" id="del-form" novalidate>' +
+        '<h2 class="del-title" id="del-title">Delete my account and data</h2>' +
+        '<p class="del-lead">This cannot be undone.</p>' +
+        '<ul class="del-list">' +
+        '<li>Your login, profile, photo, personal budget and notifications are deleted.</li>' +
+        '<li>Expenses you added or paid for, and payments you recorded or took part in, are deleted from the room. Room balances for everyone else change.</li>' +
+        '<li>Your share of other people\u2019s expenses is removed from them.</li>' +
+        '<li>Past history entries stay in the room, without your name.</li>' +
+        '</ul>' + ownerNote +
+        '<label class="field del-field"><span>Type DELETE to confirm</span><input type="text" id="del-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE" /></label>' +
+        '<p class="form-error" id="del-error" hidden></p>' +
+        '<div class="modal-actions"><button type="button" class="secondary-btn" id="del-cancel">Cancel</button>' +
+        '<button type="submit" class="danger-solid" id="del-go" disabled>Delete everything</button></div></form>';
+      document.body.appendChild(dlg);
+      const input = dlg.querySelector("#del-input");
+      const go = dlg.querySelector("#del-go");
+      const errEl = dlg.querySelector("#del-error");
+      const cancel = dlg.querySelector("#del-cancel");
+      const close = () => { try { dlg.close(); } catch (e) { /* ignore */ } dlg.remove(); };
+      input.addEventListener("input", () => { go.disabled = input.value.trim() !== "DELETE"; });
+      cancel.addEventListener("click", close);
+      dlg.addEventListener("cancel", () => { dlg.remove(); });
+      dlg.querySelector("#del-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (input.value.trim() !== "DELETE") return;
+        go.disabled = true; cancel.disabled = true; input.disabled = true;
+        go.textContent = "Deleting…";
+        errEl.hidden = true;
+        try {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error("You need to be online to delete your account.");
+          const cl = MB.client();
+          // Remove profile photos through the Storage API first (the database cannot delete storage files directly).
+          const uidNow = ctx.uid || (ctx.session && ctx.session.user && ctx.session.user.id);
+          if (uidNow) {
+            const { data: files, error: listErr } = await cl.storage.from("avatars").list(uidNow, { limit: 100 });
+            if (listErr) throw listErr;
+            const paths = (files || []).map((f) => uidNow + "/" + f.name);
+            if (paths.length) {
+              const { error: rmErr } = await cl.storage.from("avatars").remove(paths);
+              if (rmErr) throw rmErr;
+            }
+          }
+          const { error } = await cl.rpc("delete_my_account");
+          if (error) throw error;
+          if (MB.clearCachedState) MB.clearCachedState();
+          try { await cl.auth.signOut(); } catch (e2) { /* the account is already gone */ }
+          location.replace("login.html");
+        } catch (err) {
+          errEl.textContent = errorMessage(err) || "Could not delete your account. Please try again.";
+          errEl.hidden = false;
+          cancel.disabled = false; input.disabled = false; go.textContent = "Delete everything";
+          go.disabled = input.value.trim() !== "DELETE";
+        }
+      });
+      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+      try { input.focus(); } catch (e) { /* ignore */ }
+    }
+    $("delete-account")?.addEventListener("click", openDeleteDialog);
+    if (location.hash === "#delete-account") {
+      setTimeout(() => { try { $("delete-account").scrollIntoView({ block: "center" }); } catch (e) { /* ignore */ } }, 300);
+    }
 
     $("logout")?.addEventListener("click", async () => {
       const out = await MB.client().auth.signOut();

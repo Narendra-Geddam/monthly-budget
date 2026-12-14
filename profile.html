@@ -38,7 +38,7 @@
   </script>
   <title>Profile · Monthly Budget</title>
   <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
-  <link rel="manifest" href="manifest.json?v=63" />
+  <link rel="manifest" href="manifest.json?v=64" />
   <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
   <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
   <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -140,17 +140,31 @@
         <span><span class="row-title">Leave room</span><span class="row-sub">Leave the active room from the room page</span></span>
         <span class="chevron">›</span>
       </a>
-      <button type="button" class="profile-row is-danger" id="delete-account">
-        <span class="row-icon" aria-hidden="true">⚠</span>
-        <span><span class="row-title">Delete account</span><span class="row-sub">Permanently remove your login and personal data</span></span>
-        <span class="chevron">›</span>
-      </button>
-      <p class="form-error" id="delete-error" hidden></p>
       <button type="button" class="profile-row is-danger" id="logout">
         <span class="row-icon" aria-hidden="true">⎋</span>
         <span><span class="row-title">Log out</span><span class="row-sub">Sign out of this device</span></span>
         <span class="chevron">›</span>
       </button>
+    </section>
+
+    <section class="profile-group" id="privacy-data">
+      <h2>Privacy &amp; data</h2>
+      <a class="profile-row" href="privacy.html">
+        <span class="row-icon" aria-hidden="true">🛡️</span>
+        <span><span class="row-title">Privacy</span><span class="row-sub">What is stored and who can see it</span></span>
+        <span class="chevron">›</span>
+      </a>
+      <a class="profile-row" href="about.html">
+        <span class="row-icon" aria-hidden="true">ℹ️</span>
+        <span><span class="row-title">About</span><span class="row-sub">Who made this app, and its version</span></span>
+        <span class="chevron">›</span>
+      </a>
+      <button type="button" class="profile-row is-danger" id="delete-account">
+        <span class="row-icon" aria-hidden="true">⚠</span>
+        <span><span class="row-title">Delete my account and data</span><span class="row-sub">Permanently remove your login and what you added</span></span>
+        <span class="chevron">›</span>
+      </button>
+      <p class="form-error" id="delete-error" hidden></p>
     </section>
   </main>
   <nav id="bottom-nav" class="bottom-nav"></nav>
