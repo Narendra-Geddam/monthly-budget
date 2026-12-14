@@ -4192,6 +4192,8 @@ html { scroll-padding-top: calc(var(--chrome-h, 64px) + 8px); }
 .danger-solid { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; font: inherit; font-weight: 800; cursor: pointer; background: #BE123C; color: #fff; }
 .danger-solid:disabled { opacity: 0.45; cursor: not-allowed; }
 .danger-solid:not(:disabled):hover { background: #9F1239; }
-/* v64: Create / Join under Your rooms (the header switch button is gone) */
-.home-room-actions { display: flex; gap: 8px; margin-top: 10px; }
-.home-room-actions .secondary-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 0.86rem; font-weight: 700; line-height: 1.2; text-align: center; justify-content: center; }
+/* v66: shared spacing token + Create / Join under Your rooms */
+:root { --space-md: 16px; }
+.home-room-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); margin-top: var(--space-md); }
+.home-room-actions .secondary-btn { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 0.86rem; font-weight: 700; line-height: 1.2; text-align: center; justify-content: center; box-sizing: border-box; }
+.home-rooms { padding-bottom: 2px; }
