@@ -47,6 +47,8 @@
       }
     }
 
+    if (MB.mountInstallCard) MB.mountInstallCard({ after: $("invite-card") });
+
     if (ctx.guest || !ctx.session) {
       if (code) {
         $("invite-auth").hidden = false;
@@ -108,6 +110,7 @@
           location.href = "dashboard.html";
           return;
         }
+        MB.flagInstallCard();
         if (data.status === "pending") {
           $("invite-status").hidden = false;
           $("invite-status").textContent = "Request sent, waiting for approval. You'll get a notification when they respond.";

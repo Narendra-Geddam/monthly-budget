@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "62"
-  const MANIFEST_HREF = "manifest.json?v=62";
+  const APP_VERSION = "63"
+  const MANIFEST_HREF = "manifest.json?v=63";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -439,6 +439,10 @@
     let text = (err.message || err.error_description || String(err));
     const code = String(err.code || err.error || err.status || "");
     const raw = text + " " + code;
+    if (code === "OFFLINE_READ" || code === "OFFLINE_WRITE") return text;
+    if (/failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet|err_network|err_connection/i.test(raw)) {
+      return "Couldn't connect. Please try again when you're back online.";
+    }
     if (/over_email_send_rate_limit|email_rate_limit|rate.?limit|too many requests|429/i.test(raw)) {
       return "Too many requests, try again in an hour";
     }
@@ -508,6 +512,50 @@
     });
     installListeners.push(paint);
     paint(installState());
+  }
+  // ---- Install card (invite page and right after joining) ----
+  const INSTALL_DISMISS_KEY = "mb-install-dismissed";
+  const INSTALL_FLAG_KEY = "mb-show-install-card";
+  function installDismissed() {
+    try { const t = Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0); return t > 0 && Date.now() - t < 60 * 86400000; } catch (e) { return false; }
+  }
+  function flagInstallCard() { try { sessionStorage.setItem(INSTALL_FLAG_KEY, "1"); } catch (e) { /* ignore */ } }
+  function takeInstallFlag() {
+    try { const v = sessionStorage.getItem(INSTALL_FLAG_KEY) === "1"; sessionStorage.removeItem(INSTALL_FLAG_KEY); return v; } catch (e) { return false; }
+  }
+  // Calm "Install the app" card. Hidden when installed, not installable here, or dismissed.
+  // place: { parent, before } puts it before a node; { after } puts it after a node.
+  function mountInstallCard(place) {
+    if (!place || document.getElementById("install-card")) return null;
+    const card = document.createElement("section");
+    card.id = "install-card";
+    card.className = "card install-card";
+    card.hidden = true;
+    card.innerHTML =
+      '<h3 class="install-card-title">Install the app</h3>' +
+      '<p class="install-card-lead">Notifications and offline mode only work in the installed app.</p>' +
+      '<p class="install-card-steps" id="install-card-steps" hidden>Tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>' +
+      '<div class="install-card-actions"><button type="button" class="primary-btn" id="install-card-go">Install</button>' +
+      '<button type="button" class="text-btn" id="install-card-skip">Not now</button></div>';
+    if (place.after && place.after.parentNode) place.after.parentNode.insertBefore(card, place.after.nextSibling);
+    else if (place.parent) place.parent.insertBefore(card, place.before || place.parent.firstChild);
+    else return null;
+    const go = card.querySelector("#install-card-go");
+    const steps = card.querySelector("#install-card-steps");
+    function paint(state) {
+      const show = (state === "prompt" || state === "ios") && !installDismissed();
+      card.hidden = !show;
+      go.hidden = state !== "prompt";
+      steps.hidden = state !== "ios";
+    }
+    go.addEventListener("click", async () => { await promptInstall(); });
+    card.querySelector("#install-card-skip").addEventListener("click", () => {
+      try { localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+      card.hidden = true;
+    });
+    installListeners.push(paint);
+    paint(installState());
+    return card;
   }
   function themeToggleLabel() {
     return currentTheme() === "dark" ? "Switch to light theme" : "Switch to dark theme";
@@ -711,6 +759,7 @@
     if (!sb) {
       if (!configured()) throw new Error("This app is not connected to a database yet.");
       sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+      if (window.MBOffline && window.MBOffline.wrap) sb = window.MBOffline.wrap(sb);
     }
     return sb;
   }
@@ -1048,6 +1097,7 @@
     const { data, error } = await client().rpc("join_room", { p_code: code });
     if (!error && data) {
       try { sessionStorage.removeItem(PENDING_CODE_KEY); } catch (e) { /* ignore */ }
+      flagInstallCard();
       if (data.status === "pending") {
         try { sessionStorage.setItem("monthly-budget-join-pending", JSON.stringify(data)); } catch (e) { /* ignore */ }
         return data;
@@ -2423,6 +2473,19 @@
 
   function showPageError(message) {
     const text = message || "Something went wrong. Please refresh and try again.";
+    const calm = /^(Couldn't connect|Nothing to show yet|You're offline)/.test(text);
+    if (calm) {
+      const quiet = $("page-error-banner");
+      if (quiet) quiet.hidden = true;
+      const mainQ = document.getElementById("main") || document.querySelector("main");
+      if (mainQ && !mainQ.querySelector(".page-quiet") && !mainQ.querySelector(".page-error-banner:not([hidden])")) {
+        const q = document.createElement("p");
+        q.className = "page-quiet";
+        q.textContent = /^You're offline/.test(text) ? text : "Nothing to show yet. It'll load once you're connected.";
+        mainQ.insertBefore(q, mainQ.firstChild);
+      }
+      return;
+    }
     let el = $("page-error-banner");
     if (!el) {
       el = document.createElement("div");
@@ -2450,7 +2513,7 @@
     el.className = "mb-toast" + (kind === "error" ? " is-error" : kind === "ok" ? " is-ok" : "");
     el.hidden = false;
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { el.hidden = true; }, kind === "error" ? 6000 : 2800);
+    showToast._t = setTimeout(() => { el.hidden = true; }, kind === "error" ? 6000 : text.length > 40 ? 4200 : 2800);
   }
   function showError(id, message) {
     const el = $(id);
@@ -2502,6 +2565,12 @@
   }
   function afterBootSession() {
     try { startNotifWatch(); } catch (err) { console.warn(err); }
+    try {
+      if (currentPage() === "dashboard.html" && takeInstallFlag()) {
+        const m = document.getElementById("main");
+        if (m) mountInstallCard({ parent: m, before: m.firstChild });
+      }
+    } catch (e) { /* ignore */ }
     try {
       // Re-register on every open while permission is granted, so a device whose
       // registration expired (for example after installing the Android app) heals itself.
@@ -2983,7 +3052,7 @@
     const who = inviterName || "a roommate";
     const code = (room && room.code) || "";
     const url = invitePageUrl(code);
-    return "Hi! 👋 You're invited to join *" + name + "* on Monthly Budget by " + who + ".\n\nTap to join: " + url + "\n\nOr open the site and enter code: *" + code + "*";
+    return "Hi! 👋 You're invited to join *" + name + "* on Monthly Budget by " + who + ".\n\nTap to join: " + url + "\n\n📲 After joining, install the app (Add to Home Screen) so notifications and offline mode work.\n\nOr open the site and enter code: *" + code + "*";
   }
   function whatsappShareHref(room, inviterName) {
     return "https://wa.me/?text=" + encodeURIComponent(inviteShareText(room, inviterName));
@@ -3921,6 +3990,23 @@
     } catch (e) { /* ignore */ }
   }
 
+  // Keeps --chrome-h equal to the pinned header height, so sticky bars (Analytics filters) sit right under it.
+  function trackChromeHeight() {
+    let ro = null; let watched = null;
+    const set = () => {
+      const c = document.querySelector(".app-chrome") || document.getElementById("topbar");
+      if (!c) return;
+      document.documentElement.style.setProperty("--chrome-h", Math.round(c.getBoundingClientRect().height) + "px");
+      if (ro && watched !== c) { ro.observe(c); watched = c; }
+    };
+    try { ro = new ResizeObserver(set); } catch (e) { ro = null; }
+    set();
+    let queued = false;
+    try { new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; set(); }); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+    window.addEventListener("resize", set);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", trackChromeHeight); else trackChromeHeight();
+
   window.MB = {
     enhanceSelect,
     CATEGORIES, PERSONAL_EXPENSE_CATS, INCOME_CATS, CAT_COLORS, CAT_COLOR_TOKENS, CAT_ICONS, CURRENCIES, MONTHS, ICONS,
@@ -3928,6 +4014,7 @@
     getSelectedMonth, setSelectedMonth, monthLabel, monthBounds, todayISO, localDayKey, dayKeyInZone,
     GROUP_TYPES, roomTypeMeta, isTripRoom, periodBounds, formatDateRange, openGroupSwitcher, openCreateGroupSheet, paintGroupSwitch, groupNetLabel,
     client, uid, currentPage, configured,
+    isOffline: () => !!(window.MBOffline && window.MBOffline.isOffline()),
     getActiveRoomId, setActiveRoomId,
     loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
     memberBalances, unconfirmedExpenseIds, payerConfirmed, settleSuggestions, myTransfers, pairBreakdown, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
@@ -3945,7 +4032,7 @@
     invitePageUrl, inviteShareText, whatsappShareHref, copyInviteMessage, shareInvite, safeNextPath,
     avatarHtml, paintHeaderAvatar, enhancePasswordFields, bindPasswordRules, itemizedSplits, fetchFxRate, proofThumbHtml, openProofLightbox, bindProofLightbox,
     compressImage, signedReceiptUrl, loadChartJs, whenVisible, cssToken, initials,
-    bootAuthPage, bootApp, runPage, clearCachedState, showError, hideError, showPageError, showToast, patchProfile, bustAvatarUrl, setTheme, currentTheme, PALETTES, currentPalette, setPalette, installState, promptInstall, bindInstall, siteBase, withBase, originUrl,
+    bootAuthPage, bootApp, runPage, clearCachedState, showError, hideError, showPageError, showToast, patchProfile, bustAvatarUrl, setTheme, currentTheme, PALETTES, currentPalette, setPalette, installState, promptInstall, bindInstall, mountInstallCard, flagInstallCard, siteBase, withBase, originUrl,
     get profile() { return profile; },
     setCurrency(code) { currency = code; },
     get currency() { return currency; },

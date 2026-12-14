@@ -92,6 +92,7 @@
         return MB.showError("room-error", "Your request to join " + (data.name || "this room") + " is waiting for approval.");
       }
       MB.setActiveRoomId(data.id);
+      MB.flagInstallCard();
       location.reload();
     });
     renderMyInvites().catch((e) => console.warn(e));
@@ -272,12 +273,12 @@
     const r = st.room;
     const meta = MB.roomTypeMeta(r.type);
     let right;
-    if (!st.loaded) right = `<span class="home-row-amt is-muted">…</span>`;
+    if (!st.loaded) right = `<span class="home-row-amt is-muted">${MB.isOffline() ? "" : "…"}</span>`;
     else if (st.net > CENT) right = `<span class="home-row-label">You are owed</span><span class="home-row-amt is-owed">${escapeHtml(formatMoney(st.net))}</span>`;
     else if (st.net < -CENT) right = `<span class="home-row-label">You owe</span><span class="home-row-amt is-owe">${escapeHtml(formatMoney(-st.net))}</span>`;
     else if (st.waiting > 0) right = `<span class="home-row-label">Not settled</span><span class="home-row-amt is-muted">${st.waiting} bill${st.waiting === 1 ? "" : "s"} to accept</span>`;
     else right = `<span class="home-row-amt is-settled">Settled</span>`;
-    const entries = st.loaded ? ("This month: " + st.entries + (st.entries === 1 ? " bill" : " bills") + " · " + formatMoney(st.total)) : "Loading…";
+    const entries = st.loaded ? ("This month: " + st.entries + (st.entries === 1 ? " bill" : " bills") + " · " + formatMoney(st.total)) : (MB.isOffline() ? "" : "Loading…");
     return `<a class="home-row" href="settle.html" data-room-id="${escapeHtml(r.id)}">
       <span class="home-row-icon" aria-hidden="true">${meta.emoji}</span>
       <span class="home-row-main">
@@ -290,7 +291,7 @@
   }
 
   function personalRowHtml(info) {
-    const entries = info ? ("This month: " + info.count + (info.count === 1 ? " entry" : " entries")) : "Loading…";
+    const entries = info ? ("This month: " + info.count + (info.count === 1 ? " entry" : " entries")) : (MB.isOffline() ? "" : "Loading…");
     return `<a class="home-row" href="personal.html">
       <span class="home-row-icon is-personal" aria-hidden="true">👛</span>
       <span class="home-row-main">

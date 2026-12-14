@@ -208,8 +208,7 @@ a:hover { text-decoration: underline; }
   padding-top: max(8px, env(safe-area-inset-top));
   padding-left: max(12px, env(safe-area-inset-left));
   padding-right: max(12px, env(safe-area-inset-right));
-  background: color-mix(in srgb, var(--bg-accent, var(--bg)) 90%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   flex-wrap: nowrap;
   min-width: 0;
@@ -272,6 +271,7 @@ a:hover { text-decoration: underline; }
   display: flex; flex-direction: column; gap: var(--space);
   min-width: 0;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .month-bar {
@@ -1349,8 +1349,7 @@ html[data-theme="light"] .filter-chip.is-active { color: var(--on-accent); backg
 /* ===== v8 Wise lime layout, type, tints, avatars ===== */
 .app-chrome {
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
 }
@@ -4142,3 +4141,25 @@ select.filter-chip {
 .timeline li .tl-icon.is-bad,
 .timeline li.is-declined .tl-icon { background: color-mix(in srgb, var(--owe) 16%, var(--surface)); color: var(--owe); border-color: color-mix(in srgb, var(--owe) 55%, transparent); }
 .timeline li .tl-icon.is-muted { background: var(--icon); color: var(--muted); border-color: var(--border); }
+
+/* ---------- v63: offline layer + install card ---------- */
+.mb-pending { opacity: 0.72; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.page-quiet { margin: 28px 8px; text-align: center; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+.install-card { margin-top: 14px; padding: 18px; }
+.install-card[hidden], .install-card [hidden] { display: none !important; }
+.install-card-title { margin: 0 0 4px; font-size: 1.05rem; font-weight: 800; }
+.install-card-lead, .install-card-steps { margin: 0 0 12px; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+.install-card-steps { color: var(--text); background: var(--accent-soft); padding: 10px 12px; border-radius: 12px; }
+.install-card-actions { display: flex; gap: 8px; align-items: center; }
+.install-card-actions .primary-btn { flex: 1 1 auto; }
+
+/* ---------- v63: header stays pinned ---------- */
+/* overflow-x:hidden on <body> made it a scroll container, so the sticky header scrolled away with the page. clip does not. */
+body { overflow-x: clip; }
+html { scroll-padding-top: calc(var(--chrome-h, 64px) + 8px); }
+.topbar, .app-chrome { background-color: var(--bg); }
+.analytics-filters {
+  position: sticky; top: var(--chrome-h, 64px); z-index: 19;
+  background: var(--bg);
+  margin: -4px -4px -2px; padding: 6px 4px;
+}

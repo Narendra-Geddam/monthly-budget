@@ -175,8 +175,9 @@
     });
 
     $("logout")?.addEventListener("click", async () => {
+      const out = await MB.client().auth.signOut();
+      if (out && out.error && out.error.code === "CANCELLED") return;
       if (MB.clearCachedState) MB.clearCachedState();
-        await MB.client().auth.signOut();
       location.replace("login.html");
     });
   }

@@ -1,35 +1,58 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v62";
+const SHELL_CACHE = "mb-shell-v63";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
 const SHELL_FILES = [
-  "dashboard.html",
   "activity.html",
-  "personal.html",
-  "analytics.html",
-  "notifications.html",
   "add-expense.html",
-  "settle.html",
-  "login.html",
+  "analytics.html",
   "appearance.html",
-  "settings.html",
+  "dashboard.html",
+  "expenses.html",
+  "index.html",
+  "invite.html",
+  "login.html",
+  "member.html",
+  "members.html",
+  "my-share.html",
+  "notifications.html",
+  "personal.html",
   "profile.html",
+  "requests.html",
+  "reset-password.html",
+  "room-settings.html",
+  "room.html",
+  "settings.html",
+  "settle.html",
+  "signup.html",
   "styles.css",
   "fonts/plus-jakarta-latin.woff2",
   "fonts/plus-jakarta-latin-ext.woff2",
-  "js/common.js",
-  "js/settings.js",
-  "js/appearance.js",
-  "js/profile.js",
-  "js/dashboard.js",
-  "js/activity.js",
   "js/activity-detail.js",
-  "js/personal.js",
-  "js/analytics.js",
-  "js/notifications.js",
+  "js/activity.js",
   "js/add-expense.js",
+  "js/analytics.js",
+  "js/appearance.js",
+  "js/common.js",
+  "js/dashboard.js",
+  "js/expenses.js",
+  "js/invite.js",
+  "js/login.js",
+  "js/mb-client.js",
+  "js/member.js",
+  "js/members.js",
+  "js/notifications.js",
+  "js/offline.js",
+  "js/personal.js",
+  "js/profile.js",
+  "js/requests.js",
+  "js/reset-password.js",
+  "js/room-settings.js",
+  "js/room.js",
+  "js/settings.js",
   "js/settle.js",
+  "js/signup.js",
   "vendor/supabase.min.js",
   "vendor/chart.umd.min.js",
   "config.js",
@@ -124,7 +147,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
     if (isAppShell(url.pathname)) {
-      const key = new Request(url.origin + url.pathname);
+      const key = new Request(url.origin + url.pathname + (/\/$/.test(url.pathname) ? "index.html" : ""));
       const hit = await cache.match(key);
       const refresh = fetch(req, { cache: "no-cache" }).then((res) => {
         if (res && res.ok && !res.redirected) cache.put(key, res.clone()).catch(() => {});
@@ -135,9 +158,14 @@ self.addEventListener("fetch", (event) => {
       // same cache during a release. New files only arrive together, when a new sw.js
       // precaches the whole shell into a new cache and open pages reload.
       if (hit) return hit;
+      refresh.catch(() => {});
       try { return await refresh; } catch (err) {
         const any = await cache.match(key);
         if (any) return any;
+        if (req.mode === "navigate") {
+          const home = (await cache.match(new Request(url.origin + (BASE || "") + "/dashboard.html"))) || (await cache.match(new Request(url.origin + (BASE || "") + "/login.html")));
+          if (home) return home;
+        }
         throw err;
       }
     }
