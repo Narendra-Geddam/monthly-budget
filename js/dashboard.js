@@ -279,7 +279,7 @@
     else if (st.waiting > 0) right = `<span class="home-row-label">Not settled</span><span class="home-row-amt is-muted">${st.waiting} bill${st.waiting === 1 ? "" : "s"} to accept</span>`;
     else right = `<span class="home-row-amt is-settled">Settled</span>`;
     const entries = st.loaded ? ("This month: " + st.entries + (st.entries === 1 ? " bill" : " bills") + " · " + formatMoney(st.total)) : (MB.isOffline() ? "" : "Loading…");
-    return `<a class="home-row" href="settle.html" data-room-id="${escapeHtml(r.id)}">
+    return `<a class="home-row" href="dashboard.html" data-room-id="${escapeHtml(r.id)}">
       <span class="home-row-icon" aria-hidden="true">${meta.emoji}</span>
       <span class="home-row-main">
         <span class="home-row-name">${escapeHtml(r.name || "Room")}</span>

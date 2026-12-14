@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "67"
-  const MANIFEST_HREF = "manifest.json?v=67";
+  const APP_VERSION = "68"
+  const MANIFEST_HREF = "manifest.json?v=68";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1909,6 +1909,14 @@
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
+  // v68: switching the current room always lands on Home with the new room active.
+  // The More sheet's history entry (mbMore) is replaced, so Back never returns to a stale More state.
+  function goHomeAfterSwitch() {
+    try { if (history.state && history.state.mbMore) history.replaceState(null, ""); } catch (e) { /* ignore */ }
+    if (currentPage() === "dashboard.html" && !location.search && !location.hash) location.reload();
+    else location.replace(withBase("dashboard.html"));
+  }
+
   function openGroupSwitcher(rooms) {
     closeActionSheet();
     closeMoreSheet({ skipHistory: true });
@@ -1960,9 +1968,10 @@
         const room = list.find((r) => r.id === id);
         if (!id || id === active) { closeGroupDrawer(); return; }
         closeGroupDrawer({ immediate: true, noFocus: true });
+        closeMoreSheet({ skipHistory: true });
         setActiveRoomId(id);
         if (room) rememberRoomMeta(room);
-        location.reload();
+        goHomeAfterSwitch();
       });
     });
     $("gd-create")?.addEventListener("click", () => {
