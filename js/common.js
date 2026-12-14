@@ -1727,7 +1727,6 @@
             <span class="group-switch-emoji" id="group-switch-emoji" hidden></span>
             <span id="room-name" class="room-name">Monthly Budget</span>
           </p>
-          <button type="button" class="icon-btn group-switch-btn" id="group-switch" aria-haspopup="dialog" aria-label="Open your groups" title="Your groups">${ICONS.swap}</button>
         </div>
         <nav class="desktop-nav" aria-label="Main">
           ${PAGES.filter((p) => p.id !== "profile" && p.id !== "expenses" && p.id !== "add").map((p) => `<a href="${p.href}" class="${p.href === page || (p.id === "members" && page === "member.html") ? "is-active" : ""}">${escapeHtml(p.label)}${p.id === "requests" ? `<span class="badge" data-pending-badge hidden></span>` : ""}</a>`).join("")}
@@ -1760,7 +1759,6 @@
       if (peeked && isTripRoom(peeked)) injectPeriodBar(peeked);
       else injectMonthBar(month);
     }
-    bindGroupSwitch(options && options.rooms);
     syncThemeToggle();
     $("theme-toggle") && $("theme-toggle")?.addEventListener("click", () => {
       setTheme(currentTheme() === "dark" ? "light" : "dark");
@@ -1869,23 +1867,10 @@
   }
 
   let lastGroupRooms = [];
-  function bindGroupSwitch(rooms) {
-    const btn = $("group-switch");
-    if (!btn || btn.dataset.bound) return;
-    btn.dataset.bound = "1";
-    btn.addEventListener("click", () => openGroupSwitcher(lastGroupRooms));
-    // The room name opens the same drawer.
-    const nameBox = $("group-current");
-    if (nameBox) {
-      nameBox.style.cursor = "pointer";
-      nameBox.addEventListener("click", () => openGroupSwitcher(lastGroupRooms));
-    }
-  }
   function paintGroupSwitch(room) {
     const nameEl = $("room-name");
     const emojiEl = $("group-switch-emoji");
     const kicker = $("group-switch-kicker");
-    const btn = $("group-switch");
     const meta = roomTypeMeta(room && room.type);
     if (nameEl) nameEl.textContent = room ? room.name : "Budget";
     if (emojiEl) {
@@ -1893,7 +1878,6 @@
       emojiEl.hidden = !room;
     }
     if (kicker) kicker.textContent = room ? meta.label : "Monthly Budget";
-    if (btn) btn.setAttribute("aria-label", room ? ("Open your groups, current: " + room.name) : "Create or switch group");
   }
   // Rooms drawer: slides in from the left over a scrim. Tap outside, swipe left, press Esc or
   // the close button to dismiss. (No centered popup.)
@@ -1931,7 +1915,7 @@
     hideFabMenu();
     closeGroupDrawer({ immediate: true, noFocus: true });
     ddClose();
-    drawerReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : $("group-switch");
+    drawerReturnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     const list = (rooms || lastGroupRooms || []).filter((r) => r && !r.archived_at);
     const active = getActiveRoomId();
     const rows = list.length ? list.map((r) => {

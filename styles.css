@@ -242,15 +242,6 @@ a:hover { text-decoration: underline; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.group-switch-btn {
-  width: 36px; height: 36px;
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 10px;
-}
-.group-switch-btn:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .group-switch-caret { display: none; }
 .top-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .topbar .profile-link { display: none; }
@@ -4164,6 +4155,7 @@ html { scroll-padding-top: calc(var(--chrome-h, 64px) + 8px); }
   margin: -4px -4px -2px; padding: 6px 4px;
 }
 
+<<<<<<< Updated upstream
 /* v64: trust pages (Privacy, About), auth footer, history note, delete dialog */
 .doc-body { min-height: 100vh; }
 .doc-page { width: min(640px, 100%); margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
@@ -4201,3 +4193,8 @@ html { scroll-padding-top: calc(var(--chrome-h, 64px) + 8px); }
 .danger-solid { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; font: inherit; font-weight: 800; cursor: pointer; background: #BE123C; color: #fff; }
 .danger-solid:disabled { opacity: 0.45; cursor: not-allowed; }
 .danger-solid:not(:disabled):hover { background: #9F1239; }
+=======
+/* v64: Create / Join under Your rooms (the header switch button is gone) */
+.home-room-actions { display: flex; gap: 8px; margin-top: 10px; }
+.home-room-actions .secondary-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 0.86rem; font-weight: 700; line-height: 1.2; text-align: center; justify-content: center; }
+>>>>>>> Stashed changes

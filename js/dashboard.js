@@ -680,6 +680,7 @@
     const ctx = await MB.bootApp({ title: "Home" });
     if (!ctx) return;
     setupPushBanner().catch(() => {});
+    $("home-create-room")?.addEventListener("click", () => MB.openCreateGroupSheet());
     if (!ctx.room) return renderNoRoom();
     revealRoomDashboard();
     if (!$("hero-status") || !$("room-list")) {
