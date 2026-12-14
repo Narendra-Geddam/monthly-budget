@@ -4198,7 +4198,7 @@ html { scroll-padding-top: calc(var(--chrome-h, 64px) + 8px); }
 .home-room-actions .secondary-btn { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 0.86rem; font-weight: 700; line-height: 1.2; text-align: center; justify-content: center; box-sizing: border-box; }
 .home-rooms { padding-bottom: 2px; }
 /* ---------- v67: shopping needs ---------- */
-.home-needs { margin-top: calc(var(--space-md, 16px) + 8px); }
+.home-needs { margin-top: 0; }
 .needs-page .needs-scope { gap: 8px; }
 .needs-page #needs-view { margin-top: 14px; }
 .needs-lists { margin-top: 4px; }
