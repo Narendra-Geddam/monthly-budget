@@ -2290,13 +2290,19 @@ html:not([data-theme="light"]) .seg-btn.is-active {
 /* v31: notifications + no-flash navigation */
 html { background-color: var(--bg, #0E1410); }
 .mb-updating {
-  font-size: 0.75rem;
+  /* v69: out of the layout flow (it used to push every page down and back up) and only shown if a refresh is slow. */
+  position: fixed; left: 0; right: 0; top: calc(var(--chrome-h, 64px) + 4px); z-index: 15;
+  pointer-events: none;
+  font-size: 0.72rem;
   font-weight: 650;
   color: var(--muted);
   text-align: center;
-  padding: 4px 16px;
+  padding: 0 16px;
   letter-spacing: 0.01em;
+  animation: mb-updating-in 0.25s ease 1.2s both;
 }
+@keyframes mb-updating-in { from { opacity: 0; } to { opacity: 1; } }
+.mb-updating[hidden] { display: none; }
 .notif-feed .notif-item,
 .notif-item {
   display: grid;
@@ -4283,3 +4289,6 @@ html[data-theme="light"] .needs-items { border-color: var(--hairline, #E6E6E2); 
 .needs-sheet-form { margin-bottom: 8px; }
 .needs-form .needs-form-submit { width: 100%; min-height: 48px; margin-top: 4px; }
 
+
+/* v69: hold the page back (theme background only) until the shell and first content are ready */
+html.mb-boot #topbar, html.mb-boot #main, html.mb-boot #bottom-nav { visibility: hidden; }

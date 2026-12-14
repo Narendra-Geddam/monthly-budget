@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "68"
-  const MANIFEST_HREF = "manifest.json?v=68";
+  const APP_VERSION = "69"
+  const MANIFEST_HREF = "manifest.json?v=69";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1768,6 +1768,7 @@
     enhancePasswordFields();
     injectFab();
     setupPrefetch();
+    setTimeout(revealApp, 350); // cold start: do not hold the page back for the network
   }
 
   function injectMonthBar(month) {
@@ -1967,8 +1968,9 @@
         const id = btn.getAttribute("data-group-id");
         const room = list.find((r) => r.id === id);
         if (!id || id === active) { closeGroupDrawer(); return; }
-        closeGroupDrawer({ immediate: true, noFocus: true });
-        closeMoreSheet({ skipHistory: true });
+        // v69: leave the drawer (and the More sheet behind it) exactly as they are while the browser goes
+        // to Home. Closing them first painted the old page bare for a frame before the new one arrived.
+        root.querySelectorAll("button").forEach((b) => { b.disabled = true; });
         setActiveRoomId(id);
         if (room) rememberRoomMeta(room);
         goHomeAfterSwitch();
@@ -2578,7 +2580,14 @@
       }
     } catch (e) { /* ignore */ }
   }
+  // v69: pages stay hidden (theme background only) until the header, bottom nav and first content are in,
+  // so no half-built shell (no nav, "Monthly Budget", "Loading...") is ever painted between navigations.
+  function revealApp() { try { document.documentElement.classList.remove("mb-boot"); } catch (e) { /* ignore */ } }
+  function scheduleReveal() { requestAnimationFrame(() => requestAnimationFrame(revealApp)); }
   async function bootApp(options) {
+    try { return await bootAppRun(options); } finally { scheduleReveal(); }
+  }
+  async function bootAppRun(options) {
     options = options || {};
     injectShell(options);
     if (!configured()) {
