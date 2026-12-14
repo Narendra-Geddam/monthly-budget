@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Shared shopping lists for your room." />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="color-scheme" content="light" />
+  <style>
+    html, body { background-color: #F8FAFC; color-scheme: light; }
+    html[data-theme="dark"], html[data-theme="dark"] body { background-color: #080D17; color-scheme: dark; }
+  </style>
+  <script>
+    (function () {
+      var BG = {"finance":["#F8FAFC","#080D17"],"premium":["#FAFAF9","#090909"],"fresh":["#F0FDFA","#071E1C"],"corporate":["#F8FAFC","#090E20"],"soft":["#FAF9FF","#131131"]};
+      try {
+        var t = localStorage.getItem("monthly-budget-theme");
+        if (t !== "light" && t !== "dark") t = "light";
+        var p = localStorage.getItem("monthly-budget-palette");
+        if (!BG[p]) p = "finance";
+        var bg = BG[p][t === "light" ? 0 : 1];
+        document.documentElement.setAttribute("data-palette", p);
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.style.backgroundColor = bg;
+        document.documentElement.style.colorScheme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", bg);
+        var cs = document.querySelector('meta[name="color-scheme"]');
+        if (cs) cs.setAttribute("content", t);
+        if (document.body) document.body.style.backgroundColor = bg;
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-palette", "finance");
+        document.documentElement.style.backgroundColor = "#F8FAFC";
+        document.documentElement.style.colorScheme = "light";
+      }
+    })();
+  </script>
+  <title>Needs · Monthly Budget</title>
+  <link rel="icon" href="favicon.svg?v=22" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json?v=62" />
+  <link rel="preconnect" href="https://kjnzcetsidsvnrtybicl.supabase.co" crossorigin />
+  <link rel="dns-prefetch" href="https://kjnzcetsidsvnrtybicl.supabase.co" />
+  <link rel="preload" href="fonts/plus-jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <main class="page needs-page" id="main">
+    <div class="filter-bar page-head-bar needs-scope" role="tablist" aria-label="Which lists">
+      <button type="button" class="filter-chip is-active" role="tab" data-scope="room" aria-selected="true">Room needs</button>
+      <button type="button" class="filter-chip" role="tab" data-scope="personal" aria-selected="false">Personal needs</button>
+    </div>
+    <p class="analytics-privacy" id="needs-note">Everyone in the room can see and add.</p>
+    <div id="needs-view" aria-live="polite"></div>
+  </main>
+  <nav id="bottom-nav" class="bottom-nav"></nav>
+  <script defer src="config.js"></script>
+  <script defer src="vendor/supabase.min.js"></script>
+  <script defer src="js/mb-client.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="js/needs.js"></script>
+</body>
+</html>

@@ -683,6 +683,7 @@
     $("home-create-room")?.addEventListener("click", () => MB.openCreateGroupSheet());
     if (!ctx.room) return renderNoRoom();
     revealRoomDashboard();
+    if (window.MBNeedsHome) window.MBNeedsHome.paint(ctx).catch(() => {});
     if (!$("hero-status") || !$("room-list")) {
       location.reload();
       return;
