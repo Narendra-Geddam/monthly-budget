@@ -172,7 +172,7 @@
   function saveItem(it) { return backend().then(function (b) { return b.put("outbox", it); }).catch(function () { /* keep in memory */ }); }
   function dropItem(id) {
     outbox = outbox.filter(function (x) { return x.id !== id; });
-    return backend().then(function (b) { return b.del("outbox", id); }).catch(function () { /* ignore */ }).then(function () { bc("changed"); markSoon(); });
+    return backend().then(function (b) { return b.del("outbox", id); }).catch(function () { /* ignore */ }).then(function () { try { updateFastFlag(); } catch (e) { /* ignore */ } bc("changed"); markSoon(); });
   }
   function nextSeq() { var m = 0; outbox.forEach(function (x) { if (x.seq > m) m = x.seq; }); return Math.max(m + 1, Date.now()); }
   function activeItems(uid) {
@@ -367,10 +367,17 @@
     if (!uid) return null;
     return uid + "|" + (ctx.rpc ? "rpc:" + ctx.rpc + ":" + stable(ctx.args) + ":" + stable(ctx.ops) : "q:" + ctx.table + ":" + stable(ctx.ops));
   }
+  // v70: items added with the fast path (saved on this device, sent right after the page change) are sent
+  // before any read goes out, so the numbers a read brings back already include them.
+  function fastPending(uid) { return !!uid && activeItems(uid).some(function (x) { return x.fast && x.status === "pending"; }); }
+  function gateReads(uid) {
+    if (!fastPending(uid) || isOffline()) return null;
+    return syncOutbox("fast").catch(function () { return 0; });
+  }
   function execRead(t, ctx) {
     var uid = currentUid();
     var key = readKey(uid, ctx);
-    return loadOutbox().then(function () {
+    return loadOutbox().then(function () { return gateReads(uid); }).then(function () {
       if (ctx.rpc === "get_activity_detail" && ctx.args && /^pending-/.test(String(ctx.args.p_id || ""))) {
         var pd = pendingDetail(ctx.args, uid);
         if (pd) return { data: pd, error: null, count: null, status: 200, statusText: "OK" };
@@ -414,6 +421,7 @@
   function execWrite(t, ctx) {
     var uid = currentUid();
     var quiet = !!(ctx.rpc && QUIET_RPC[ctx.rpc]);
+    if (!quiet) { try { window.dispatchEvent(new CustomEvent("mb-write")); } catch (e) { /* ignore */ } }
     var isExpense = ctx.rpc === "add_expense";
     var insOp = ctx.ops.filter(function (o) { return o[0] === "insert"; })[0];
     var isTx = ctx.table === "transactions" && insOp && ctx.ops.every(function (o) { return ["insert", "select", "single", "maybeSingle"].indexOf(o[0]) >= 0; });
@@ -626,7 +634,10 @@
         return typeof v === "function" ? v.bind(t) : v;
       }
     });
-    loadOutbox().then(function () { setTimeout(function () { syncOutbox("open"); }, 1200); });
+    loadOutbox().then(function () {
+      var u = currentUid();
+      setTimeout(function () { syncOutbox("open"); }, fastPending(u) ? 0 : 1200);
+    });
     return proxy;
   }
 
@@ -655,7 +666,16 @@
       return raw.rpc("add_expense", a).then(function (r) { if (r && r.data && r.data.id) rememberSynced(r.data.id); return r; });
     });
   }
+  var currentSync = null;
   function syncOutbox(reason) {
+    if (currentSync) return currentSync;
+    var p = syncOutboxRun(reason);
+    currentSync = p;
+    var clear = function () { if (currentSync === p) currentSync = null; };
+    p.then(clear, clear);
+    return p;
+  }
+  function syncOutboxRun(reason) {
     if (syncing || !rawClient || isOffline()) return Promise.resolve(0);
     var uid = currentUid();
     if (!uid) return Promise.resolve(0);
@@ -666,6 +686,7 @@
       var run = function () {
         syncing = true;
         var synced = 0;
+        var fastSynced = 0;
         var chain = Promise.resolve(true);
         list.forEach(function (it) {
           chain = chain.then(function (go) {
@@ -673,7 +694,7 @@
             it.status = "sending"; it.attempts = (it.attempts || 0) + 1;
             return saveItem(it).then(function () { return sendItem(it, uid); }).then(function (res) {
               var err = res && res.error;
-              if (!err || (err.code === "23505")) { synced += 1; return dropItem(it.id).then(function () { return true; }); }
+              if (!err || (err.code === "23505")) { synced += 1; if (it.fast) fastSynced += 1; return dropItem(it.id).then(function () { return true; }); }
               if (isNetErr(err)) { it.status = "pending"; it.maybeSent = true; return saveItem(it).then(function () { return false; }); }
               it.status = "failed"; it.lastError = String(err.message || "").slice(0, 200);
               return saveItem(it).then(function () {
@@ -686,7 +707,7 @@
             });
           });
         });
-        return chain.then(function () { syncing = false; if (synced > 0) afterSync(); return synced; }, function () { syncing = false; return 0; });
+        return chain.then(function () { syncing = false; if (synced > 0) afterSync(synced - fastSynced); return synced; }, function () { syncing = false; return 0; });
       };
       if (navigator.locks && navigator.locks.request) {
         return navigator.locks.request("mb-outbox-sync", { ifAvailable: true }, function (lock) { return lock ? run() : 0; });
@@ -694,9 +715,10 @@
       return run();
     });
   }
-  function afterSync() {
+  function afterSync(reloadCount) {
     try { window.dispatchEvent(new CustomEvent("mb-outbox-synced")); } catch (e) { /* ignore */ }
-    quietRefresh();
+    if (reloadCount > 0) quietRefresh();
+    else { try { updateFastFlag(); } catch (e) { /* ignore */ } }
   }
   function formBusy() {
     var a = document.activeElement;
@@ -764,7 +786,46 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startObserver); else startObserver();
   loadOutbox();
 
+  // ---------- v70: fast add ----------
+  var FAST_FLAG = "mb-fast-pending";
+  function updateFastFlag() {
+    try {
+      var u = currentUid();
+      if (u && activeItems(u).some(function (x) { return x.fast; })) localStorage.setItem(FAST_FLAG, "1");
+      else localStorage.removeItem(FAST_FLAG);
+    } catch (e) { /* ignore */ }
+  }
+  // Saves a new room expense on this device and returns at once; the next page sends it.
+  // Resolves false when it could not be saved, so the caller falls back to the normal send.
+  function queueFast(args) {
+    var uid = currentUid();
+    if (!uid || isOffline()) return Promise.resolve(false);
+    var it = { id: uuid(), uid: uid, seq: nextSeq(), kind: "rpc", name: "add_expense", args: args || {}, queuedAt: Date.now(), status: "pending", attempts: 0, maybeSent: false, label: (args || {}).p_description || "", fast: true };
+    try { localStorage.setItem(FAST_FLAG, "1"); window.dispatchEvent(new CustomEvent("mb-write")); } catch (e) { /* ignore */ }
+    return loadOutbox().then(function () { outbox.push(it); return saveItem(it); }).then(function () { bc("changed"); return true; }, function () { return false; });
+  }
+  // Home's saved numbers plus anything still waiting to be sent, so a new expense shows at once.
+  function mergeHome(payload) {
+    var uid = currentUid();
+    if (!payload || !uid) return Promise.resolve(payload);
+    return loadOutbox().then(function () {
+      var items = expenseItems(uid);
+      if (!items.length) return payload;
+      var out = JSON.parse(JSON.stringify(payload));
+      items.forEach(function (it) {
+        var a = it.args || {}; var r = out.rooms && out.rooms[a.p_room_id]; if (!r || !r.data) return;
+        var id = "pending-" + it.id;
+        if ((r.data.expenses || []).some(function (e) { return e.id === id; })) return;
+        r.data.expenses = (r.data.expenses || []).concat([expenseRow(it)]);
+        r.data.splits = (r.data.splits || []).concat(splitRows(it));
+      });
+      return out;
+    }).catch(function () { return payload; });
+  }
+
   window.MBOffline = {
+    queueFast: queueFast,
+    mergeHome: mergeHome,
     wrap: wrapClient,
     isOffline: isOffline,
     isNetworkError: isNetErr,

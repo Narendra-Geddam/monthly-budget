@@ -41,8 +41,8 @@
     return location.origin + withBase(file) + extra;
   }
 
-  const APP_VERSION = "69"
-  const MANIFEST_HREF = "manifest.json?v=69";
+  const APP_VERSION = "70"
+  const MANIFEST_HREF = "manifest.json?v=70";
   function registerPwa() {
     try {
       const manifestHref = withBase(MANIFEST_HREF);
@@ -1038,9 +1038,64 @@
     return { expenses, splits, settlements };
   }
 
+  // v70: all-time room numbers. The last copy (kept with Home's saved numbers) is returned at once and a fresh
+  // copy is fetched in ONE call (the same database function Home uses); runPage redraws only if it differs.
+  const roomDataMem = {};
+  let roomDataPending = [];
+  function homeCacheStoreKey() { return "monthly-budget-home:" + uid(); }
+  function readRoomDataCached(roomId) {
+    try {
+      const w = JSON.parse(localStorage.getItem(homeCacheStoreKey()) || "null");
+      if (!w || w.stale || !w.payload || !w.payload.rooms) return null;
+      const r = w.payload.rooms[roomId];
+      return r && r.data && r.data.expenses ? r.data : null;
+    } catch (e) { return null; }
+  }
+  function writeRoomDataCached(roomId, data) {
+    try {
+      const w = JSON.parse(localStorage.getItem(homeCacheStoreKey()) || "null");
+      if (!w || !w.payload || !w.payload.rooms || !w.payload.rooms[roomId]) return;
+      w.payload.rooms[roomId].data = data;
+      delete w.stale;
+      localStorage.setItem(homeCacheStoreKey(), JSON.stringify(w));
+    } catch (e) { /* ignore */ }
+  }
+  window.addEventListener("mb-write", () => {
+    try {
+      localStorage.setItem("mb-last-write", String(Date.now()));
+      Object.keys(roomDataMem).forEach((k) => delete roomDataMem[k]);
+      const w = JSON.parse(localStorage.getItem(homeCacheStoreKey()) || "null");
+      if (w) { w.stale = true; localStorage.setItem(homeCacheStoreKey(), JSON.stringify(w)); }
+    } catch (e) { /* ignore */ }
+  });
+  async function fetchAllRoomData(roomId) {
+    const fast = await loadHomeData([roomId], "1970-01-01", "1970-01-01");
+    if (fast && fast.rooms && fast.rooms[roomId]) return fast.rooms[roomId].data;
+    return loadAllRoomDataSlow(roomId);
+  }
+  function loadAllRoomData(roomId) {
+    const m = roomDataMem[roomId];
+    if (m && m.fresh) return Promise.resolve(m.data);
+    if (m && m.promise) return m.data ? Promise.resolve(m.data) : m.promise;
+    const cached = readRoomDataCached(roomId);
+    const entry = { data: cached, fresh: false, promise: null };
+    roomDataMem[roomId] = entry;
+    entry.promise = fetchAllRoomData(roomId).then((d) => {
+      entry.fresh = true;
+      const changed = !cached || JSON.stringify(d) !== JSON.stringify(cached);
+      entry.data = d;
+      writeRoomDataCached(roomId, d);
+      return { data: d, changed };
+    }, (err) => { if (roomDataMem[roomId] === entry) delete roomDataMem[roomId]; throw err; });
+    if (cached) {
+      roomDataPending.push(entry.promise.then((x) => x.changed, () => false));
+      return Promise.resolve(cached);
+    }
+    return entry.promise.then((x) => x.data);
+  }
   // Everything ever recorded in a room. Balances ("who owes whom") must always use this,
   // never a single month, because a debt does not disappear when the calendar page turns.
-  async function loadAllRoomData(roomId) {
+  async function loadAllRoomDataSlow(roomId) {
     const [exRes, setRes] = await Promise.all([
       client().from("room_expenses").select("id, room_id, paid_by, created_by, amount, description, category, date, created_at, receipt_path, original_amount, original_currency, fx_rate, tax_amount, tip_amount").eq("room_id", roomId).order("date", { ascending: false }),
       client().from("settlements").select("id, room_id, from_user, to_user, amount, date, note, created_by, created_at, status, confirmed_at, confirmed_by, rejected_at, rejected_by, voided_at, voided_by, proof_path").eq("room_id", roomId).order("date", { ascending: false }),
@@ -1768,7 +1823,7 @@
     enhancePasswordFields();
     injectFab();
     setupPrefetch();
-    setTimeout(revealApp, 350); // cold start: do not hold the page back for the network
+    setTimeout(revealApp, 150); // v70: cold start shows the clean loading frame after 150 ms instead of 350 ms
   }
 
   function injectMonthBar(month) {
@@ -2563,7 +2618,34 @@
     if (error) throw error;
     return data;
   }
+  // v70: while the app is idle, the other groups' saved app state is refreshed, so switching group is instant.
+  function prefetchRoomStates() {
+    try {
+      if (navigator.onLine === false || document.visibilityState === "hidden") return;
+      const last = Number(localStorage.getItem("mb-rs-prefetch") || 0);
+      if (Date.now() - last < 120000) return;
+      const u = uid();
+      const rooms = (lastGroupRooms || []).filter((r) => r && !r.archived_at && r.id !== getActiveRoomId()).slice(0, 4);
+      if (!u || !rooms.length) return;
+      localStorage.setItem("mb-rs-prefetch", String(Date.now()));
+      const month = getSelectedMonth();
+      rooms.forEach(async (r) => {
+        try {
+          const { data, error } = await client().rpc("get_app_state", { p_room_id: r.id, p_month: month });
+          if (error || !data) return;
+          const room = (data.rooms || []).find((x) => x.id === r.id) || r;
+          const m = periodCacheKey(room, month);
+          const wrap = { state: data, cachedAt: Date.now(), userId: u, roomId: r.id, month: m };
+          localStorage.setItem(stateCacheKey(u, r.id, m), JSON.stringify(wrap));
+        } catch (e) { /* ignore */ }
+      });
+    } catch (e) { /* ignore */ }
+  }
   function afterBootSession() {
+    try {
+      const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+      setTimeout(() => idle(prefetchRoomStates), 2500);
+    } catch (e) { /* ignore */ }
     try { startNotifWatch(); } catch (err) { console.warn(err); }
     try {
       if (currentPage() === "dashboard.html" && takeInstallFlag()) {
@@ -2698,10 +2780,18 @@
       await fn();
       const pending = lastWhenFresh;
       lastWhenFresh = null;
+      const roomPending = roomDataPending;
+      roomDataPending = [];
+      let again = false;
       if (pending) {
         const next = await pending;
-        if (next && next._changed) await fn();
+        if (next && next._changed) again = true;
       }
+      if (roomPending.length) {
+        const flags = await Promise.all(roomPending);
+        if (flags.some(Boolean)) again = true;
+      }
+      if (again) await fn();
     } catch (err) {
       console.error(err);
       showPageError(errorMessage(err));
@@ -4023,7 +4113,7 @@
     client, uid, currentPage, configured,
     isOffline: () => !!(window.MBOffline && window.MBOffline.isOffline()),
     getActiveRoomId, setActiveRoomId,
-    loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
+    loadRooms, loadMembers, loadMonthData, loadAllRoomData, loadAllRoomDataSlow, loadHomeData, inMonth, loadProfile, resolveActiveRoom,
     memberBalances, unconfirmedExpenseIds, payerConfirmed, settleSuggestions, myTransfers, pairBreakdown, pendingSettlementFor, oweRowHtml, rowLink, displayName, netLabel,
     acceptedSplits, splitStatusLabel, splitStatusKey, splitStatusSummary, statusChip,
     friendlyDate, formatEventTime, firstName, relativeTime, formatDateIN, enhanceDateFields, daysLeftInMonth, categoryIcon, categoryAvatarHtml, categoryChip, infoTip, bindInfoTips, closeInfoTip, emptyState, openActionSheet, closeActionSheet, confirmAction, canUndoSettlement, voidSettlement, promptUndoSettlement,

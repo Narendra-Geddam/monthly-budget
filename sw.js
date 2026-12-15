@@ -1,5 +1,5 @@
 /* Monthly Budget service worker: versioned cache + web push. */
-const SHELL_CACHE = "mb-shell-v69";
+const SHELL_CACHE = "mb-shell-v70";
 // Supabase URL, anon key and VAPID public key, for re-registering rotated push subscriptions.
 try { self.window = self; importScripts("config.js"); } catch (e) { /* optional */ }
 const BASE = (self.location.pathname || "").replace(/\/sw\.js$/, "");
@@ -155,6 +155,8 @@ self.addEventListener("fetch", (event) => {
     if (isAppShell(url.pathname)) {
       const key = new Request(url.origin + url.pathname + (/\/$/.test(url.pathname) ? "index.html" : ""));
       const hit = await cache.match(key);
+      // v70: a cache hit is returned at once and nothing is fetched (no hidden network traffic competing with data).
+      if (hit) return hit;
       const refresh = fetch(req, { cache: "no-cache" }).then((res) => {
         if (res && res.ok && !res.redirected) cache.put(key, res.clone()).catch(() => {});
         return res;
@@ -163,8 +165,6 @@ self.addEventListener("fetch", (event) => {
       // Background refreshes used to mix a new JS file with old HTML (or the reverse) in the
       // same cache during a release. New files only arrive together, when a new sw.js
       // precaches the whole shell into a new cache and open pages reload.
-      if (hit) return hit;
-      refresh.catch(() => {});
       try { return await refresh; } catch (err) {
         const any = await cache.match(key);
         if (any) return any;
@@ -176,15 +176,11 @@ self.addEventListener("fetch", (event) => {
       }
     }
     const cached = await cache.match(req);
-    const network = fetch(req).then((res) => {
+    if (cached) return cached; // v70: same-origin images and other files are served from cache without a refetch
+    return fetch(req).then((res) => {
       if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
       return res;
-    }).catch(() => cached);
-    if (cached) {
-      network.catch(() => {});
-      return cached;
-    }
-    return network;
+    });
   })());
 });
 

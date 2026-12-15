@@ -639,7 +639,7 @@
     const out = { rooms: {}, personal };
     await Promise.all(rooms.map(async (r) => {
       try {
-        const [members, data] = await Promise.all([MB.loadMembers(r.id), MB.loadAllRoomData(r.id)]);
+        const [members, data] = await Promise.all([MB.loadMembers(r.id), MB.loadAllRoomDataSlow(r.id)]);
         out.rooms[r.id] = { members, data, waiting: byRoom[r.id] || 0 };
       } catch (err) { console.warn(err); }
     }));
@@ -700,7 +700,11 @@
     ]);
 
     // 1. Show the last known numbers right away.
-    const cached = readHomeCache(ctx.uid, homeMonth);
+    let cached = readHomeCache(ctx.uid, homeMonth);
+    // v70: an expense that was just added (still being sent) is shown at once.
+    try {
+      if (cached && localStorage.getItem("mb-fast-pending") === "1" && window.MBOffline && window.MBOffline.mergeHome) cached = await window.MBOffline.mergeHome(cached);
+    } catch (e) { /* ignore */ }
     let shown = "";
     if (cached && rooms.every((r) => cached.rooms && cached.rooms[r.id])) {
       try { paintHome(rooms, cached, ctx.uid, homeMonth); shown = JSON.stringify(cached); } catch (e) { console.warn(e); }

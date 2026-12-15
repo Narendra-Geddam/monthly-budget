@@ -21,6 +21,7 @@
   let cursorId = null;
   let hasMore = false;
   let loading = false;
+  let firstPaint = true;
   let items = [];
 
   const SCOPE_KEY = "monthly-budget-activity-scope";
@@ -618,6 +619,23 @@
         params.p_room_ids = [scope];
         params.p_include_personal = false;
       }
+      // v70: the last first page is shown at once (unless something was changed since), then replaced if it differs.
+      const cacheKey = reset ? "mb-act:" + (MB.profile && MB.profile.id || "") + ":" + JSON.stringify(params) : null;
+      let shownSig = "";
+      if (reset && firstPaint && cacheKey) {
+        try {
+          const w = JSON.parse(localStorage.getItem(cacheKey) || "null");
+          const lastWrite = Number(localStorage.getItem("mb-last-write") || 0);
+          if (w && w.items && w.items.length && w.at > lastWrite) {
+            items = w.items; hasMore = !!w.hasMore;
+            const l0 = items[items.length - 1];
+            cursor = l0 ? l0.created_at : null; cursorId = l0 ? l0.id : null;
+            renderFeed();
+            shownSig = JSON.stringify(w.items);
+          }
+        } catch (e) { /* ignore */ }
+      }
+      firstPaint = false;
       const { data, error } = await MB.client().rpc("get_activity", params);
       if (error) throw error;
       const payload = data && data.items ? data : { items: Array.isArray(data) ? data : [], has_more: false };
@@ -630,19 +648,21 @@
         });
       });
       const missing = [...new Set(extraIds)];
-      if (missing.length) {
-        const { data: profiles } = await MB.client().from("profiles").select("id, avatar_url, display_name").in("id", missing);
-        rememberPeople(profiles);
-      }
+      const settleIds = [...new Set(batch.filter((r) => r.target_type === "settlement" && r.target_id).map((r) => r.target_id))];
+      // Both lookups go out together (one round trip instead of two).
+      const [profRes, settRes] = await Promise.all([
+        missing.length ? MB.client().from("profiles").select("id, avatar_url, display_name").in("id", missing) : Promise.resolve({ data: null }),
+        settleIds.length ? MB.client().from("settlements").select("id, room_id, from_user, to_user, amount, status, confirmed_at, voided_at, voided_by, proof_path, created_at").in("id", settleIds) : Promise.resolve({ data: null }),
+      ]);
+      if (missing.length) rememberPeople(profRes.data);
       batch.forEach((r) => {
         const pr = r.actor_id && people.get(r.actor_id);
         if (!pr) return;
         if (!r.actor_avatar) r.actor_avatar = pr.avatar_url;
         if (!r.actor_name) r.actor_name = pr.display_name;
       });
-      const settleIds = [...new Set(batch.filter((r) => r.target_type === "settlement" && r.target_id).map((r) => r.target_id))];
       if (settleIds.length) {
-        const { data: settles } = await MB.client().from("settlements").select("id, room_id, from_user, to_user, amount, status, confirmed_at, voided_at, voided_by, proof_path, created_at").in("id", settleIds);
+        const settles = settRes.data;
         const settById = new Map((settles || []).map((s) => [s.id, s]));
         batch.forEach((r) => {
           if (r.target_type === "settlement" && r.target_id && settById.has(r.target_id)) {
@@ -661,7 +681,15 @@
       const last = items[items.length - 1];
       cursor = last ? last.created_at : null;
       cursorId = last ? last.id : null;
-      renderFeed();
+      let freshSig = "";
+      if (reset && cacheKey) {
+        try {
+          const keep = batch.map((r) => { const c = Object.assign({}, r); delete c._proofUrl; return c; });
+          freshSig = JSON.stringify(keep);
+          localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), hasMore, items: keep }));
+        } catch (e) { /* ignore */ }
+      }
+      if (!(reset && shownSig && freshSig === shownSig && !batch.some((r) => r._proofUrl))) renderFeed();
     } catch (err) {
       if (reset) {
         $("activity-feed").innerHTML = `<p class="empty">${escapeHtml(MB.errorMessage(err))}</p>`;

@@ -51,20 +51,23 @@
     const { start: mStart, end: mEnd } = MB.monthBounds(selected);
 
     if (mode === "personal") {
-      const [rows, shares] = await Promise.all([
+      const [rows, shares, profRes] = await Promise.all([
         MB.loadPersonalRange(start, end),
         MB.loadRoomSharesRange(ctx.rooms || [], start, end).catch((err) => { console.warn(err); return []; }),
+        MB.client().from("profiles").select("personal_budget_limit").eq("id", ctx.uid).maybeSingle(),
       ]);
       // Counted room shares are part of personal spending (same rule as the Personal tab).
       const expenses = rows.filter((r) => r.type === "expense").concat(shares.filter((s) => s.counted));
-      const { data: profile } = await MB.client().from("profiles").select("personal_budget_limit").eq("id", ctx.uid).maybeSingle();
+      const profile = profRes && profRes.data;
       const budget = profile && profile.personal_budget_limit != null ? Number(profile.personal_budget_limit) : 0;
       return { keys, selected, expenses, budget, members: null, mStart, mEnd };
     }
 
     if (!ctx.room) return { keys, selected, expenses: [], budget: 0, members: [], mStart, mEnd, noRoom: true };
-    const expenses = await MB.loadRoomExpensesRange(ctx.room.id, start, end);
-    const members = await MB.loadMembers(ctx.room.id);
+    const [expenses, members] = await Promise.all([
+      MB.loadRoomExpensesRange(ctx.room.id, start, end),
+      (ctx.members && ctx.members.length) ? Promise.resolve(ctx.members) : MB.loadMembers(ctx.room.id),
+    ]);
     const budget = Number(ctx.room.monthly_budget_limit) || 0;
     return { keys, selected, expenses, budget, members, mStart, mEnd };
   }
@@ -252,6 +255,7 @@
     const params = new URLSearchParams(location.search);
     let mode = params.get("mode") === "personal" ? "personal" : "room";
     let range = 6;
+    MB.loadChartJs().catch(() => {}); // v70: the chart library downloads while the data loads
     const ctx = await MB.bootApp({ title: "Analytics", month: true, keepMonth: true });
     if (!ctx) return;
     if (mode === "personal") {

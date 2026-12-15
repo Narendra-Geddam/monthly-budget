@@ -474,14 +474,18 @@
         const { error } = await MB.client().rpc("update_expense", { p_expense_id: editing.id, p_paid_by: paidBy, p_amount: amount, p_description: description, p_category: category, p_date: date, p_splits: splits });
         if (error) throw error;
       } else {
-        const { error } = await MB.client().rpc("add_expense", { p_room_id: MB.getActiveRoomId(), ...args });
+        const full = { p_room_id: MB.getActiveRoomId(), ...args };
+        // v70: save on this device and go straight to Home (it sends the expense and already shows it).
+        const fast = window.MBOffline && window.MBOffline.queueFast ? await window.MBOffline.queueFast(full) : false;
+        if (fast) { btn.dataset.nav = "1"; location.href = "dashboard.html"; return; }
+        const { error } = await MB.client().rpc("add_expense", full);
         if (error) throw error;
       }
       location.href = "dashboard.html";
     } catch (err) {
       showError("form-error", errorMessage(err));
     } finally {
-      btn.disabled = false;
+      if (!btn.dataset.nav) btn.disabled = false;
     }
   }
 
